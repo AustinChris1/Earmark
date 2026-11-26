@@ -27,6 +27,9 @@ contracts/artifacts/
 contracts/cache/
 contracts/typechain-types/
 
+# Altana session. The session key stays in .env.
+altana-session.json
+
 # local agent database
 *.db
 *.db-journal

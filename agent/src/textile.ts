@@ -206,7 +206,7 @@ export function staleSimulation(message: string): boolean {
   return /TRANSFER_FROM_FAILED|insufficient allowance|exceeds allowance|exceeds balance/i.test(message);
 }
 
-async function send(tx: UnsignedTx, retries = 0): Promise<TransactionReceipt> {
+async function send(tx: UnsignedTx, retries = 0, onSent?: (hash: Hex) => Promise<void>): Promise<TransactionReceipt> {
   if (tx.chainId !== CELO_CHAIN_ID) throw new TextileError(`Quote is for chain ${tx.chainId}, not Celo`);
   let hash: Hex;
   for (let attempt = 0; ; attempt++) {
@@ -224,6 +224,8 @@ async function send(tx: UnsignedTx, retries = 0): Promise<TransactionReceipt> {
       await new Promise((r) => setTimeout(r, 2_000));
     }
   }
+  // The hash is known before the receipt. Callers that must not swap twice persist it here.
+  if (onSent) await onSent(hash);
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new TextileError(`Transaction ${hash} reverted`);
   return receipt;
@@ -255,7 +257,12 @@ export function deliveredTo(receipt: Pick<TransactionReceipt, "logs">, token: Ad
  * (Not from a balance before and after: the public RPC is several nodes, and a read straight after
  * the receipt can land on one that has not seen the swap yet, which reads as nothing arrived.)
  */
-export async function execute(q: FirmQuote, sellToken: Address, buyToken: Address): Promise<{ swapHash: Hex; received: bigint }> {
+export async function execute(
+  q: FirmQuote,
+  sellToken: Address,
+  buyToken: Address,
+  opts: { onSwapSent?: (hash: Hex) => Promise<void> } = {},
+): Promise<{ swapHash: Hex; received: bigint }> {
   if (q.expiresAt.getTime() < Date.now()) throw new TextileError("Quote expired before it could be executed", "expired");
   let receipt: TransactionReceipt;
   try {
@@ -268,7 +275,7 @@ export async function execute(q: FirmQuote, sellToken: Address, buyToken: Addres
     const approving = allowance < q.takerPays;
     if (approving) await send(q.approval);
     // Straight after an approval the swap's gas estimate can land on a node that has not seen it.
-    receipt = await send(q.swap, approving ? 3 : 1);
+    receipt = await send(q.swap, approving ? 3 : 1, opts.onSwapSent);
   } catch (e) {
     // A firm quote holds the agent's balance until it lapses, so a failed one left open makes the
     // next request for the same money fail with insufficient_funds for a minute.

@@ -5,10 +5,12 @@ import { HTTPFacilitatorClient, type HTTPRequestContext } from "@x402/core/serve
 import { decodePaymentSignatureHeader } from "@x402/core/http";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { formatUnits, getAddress, isAddress, isHex, parseAbi, parseUnits, type Address, type Hex } from "viem";
-import { env, tokenByAddress, X402_FACILITATOR, X402_NETWORK } from "./config.js";
+import { env, tokenByAddress, tokenBySymbol, X402_FACILITATOR, X402_NETWORK } from "./config.js";
 import { account, contributeFromAgent, pastDeadline, publicClient, readDrive } from "./chain.js";
 import { addIntent, getIntent, markForwarded, pendingIntents } from "./db.js";
 import { parseDriveRef } from "./driveCode.js";
+import { parseSeatAmount } from "./round.js";
+import { addRoundSeat, loadRound, seatPrice } from "./roundService.js";
 
 const facilitator = new HTTPFacilitatorClient({
   url: X402_FACILITATOR,
@@ -81,6 +83,28 @@ export function x402Middleware(): RequestHandler {
         },
       },
     },
+    // A seat on the thrift round. The handler records it. It must not be an x402 drive intent.
+    "GET /x402/round": {
+      description: "Pay a seat on the open thrift round. Tracked USD₮ is swapped to cNGN for the locked address.",
+      mimeType: "application/json",
+      serviceName: "Earmark",
+      accepts: {
+        scheme: "exact",
+        network: X402_NETWORK,
+        payTo: () => account.address,
+        price: async (ctx: HTTPRequestContext) => {
+          const raw = ctx.adapter.getQueryParam?.("amt");
+          const amount = await seatPrice(typeof raw === "string" ? raw : undefined);
+          const token = tokenBySymbol("USDT");
+          if (!token?.eip712) throw new Error("USD₮ cannot settle over x402.");
+          return {
+            asset: token.address,
+            amount: amount.toString(),
+            extra: { name: token.eip712.name, version: token.eip712.version },
+          };
+        },
+      },
+    },
   };
   return paymentMiddlewareFromConfig(routes, facilitator, [
     { network: X402_NETWORK, server: new ExactEvmScheme() },
@@ -127,6 +151,32 @@ export const x402Handler: RequestHandler = async (req: Request, res: Response) =
       note: forwarded
         ? "Forwarded to the locked destination."
         : "Recorded; the agent forwards to the locked destination as soon as the settlement lands.",
+    });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+};
+
+// Runs only after the round's payment middleware has accepted payment. Records a seat and stops.
+// addIntent would let the drive sweeper contribute this money into a drive.
+export const roundHandler: RequestHandler = async (req, res) => {
+  try {
+    const raw = req.query.amt;
+    const amount = parseSeatAmount(typeof raw === "string" ? raw : undefined);
+    const { payer, nonce } = signedBy(req.header("payment-signature") ?? req.header("x-payment"));
+    if (!payer || !nonce) {
+      res.status(400).json({ error: "The payment did not name a payer." });
+      return;
+    }
+    await addRoundSeat({ payer, nonce, amount });
+    const state = await loadRound();
+    res.json({
+      ok: true,
+      served: true,
+      amount: formatUnits(amount, 6),
+      token: "USD₮",
+      recipient: state?.recipient ?? null,
+      note: "Recorded as a seat. It is not forwarded into a drive.",
     });
   } catch (e) {
     res.status(400).json({ error: (e as Error).message });

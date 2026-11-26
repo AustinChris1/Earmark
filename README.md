@@ -54,11 +54,23 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 1. Someone in the family or house group runs `/new 100 USDT 0xSchoolWallet Term 1 fees for Chioma`, or just describes it in a sentence. The agent creates a drive on Celo with the destination **locked at creation**.
 2. `/split @ada 40 @emeka 30 @chidi 30` sets each person's share, or `/split all` divides it evenly between everyone the bot has heard from in the group.
 3. Each person runs `/pay` and gets a personal link that works in any Celo wallet with a browser (MetaMask, Rabby, Valora, MiniPay's injected wallet). In a wallet with fee abstraction the gas comes out of the stablecoin; elsewhere it is a fraction of a cent in CELO.
-4. A relative abroad, or another agent, pays a share over x402 in USAT, with no local bank account.
+4. A relative abroad, or another agent, pays a share over x402 in USD₮, USDC or USA₮, with no local bank account.
 5. The agent watches the chain and reads the tally back into the chat: who paid, who is outstanding, how much is left. `/remind` pings whoever still owes.
 6. Every contribution lands at the locked destination **in the same transaction**. The contract never holds a balance. (Bill drives are the exception described above: their locked destination is Earmark's own wallet, which pays the provider.)
 
 Earmark pays a wallet address, not a bank account. It guarantees the money reaches the account the group named; it does not guarantee that account belongs to an institution. It is not yet listed in MiniPay Discover, so MiniPay users open the pay page in another Celo wallet for now.
+
+## Agents Open for Business
+
+A thrift round pays one locked address in cNGN on a date. `/round <address> <cNGN> <YYYY-MM-DD>` opens it. Tracked USD₮ is swapped on Textile and the cNGN is transferred to that address. The round refuses a team wallet, refuses an amount under 1 cNGN, and refuses to send unless `ATTRIBUTION_TAG` is `celo_75d27c717f3d`. It does not spend the rest of the agent wallet.
+
+`GET /x402/round` takes a seat in USD₮. A request with no Self Agent ID gets `401` and no price. A signed agent is checked on Celo mainnet, then pays. The seat is recorded on the round. It is not forwarded into a drive. Human drive payments stay on `/x402/drive/:id` and are not gated.
+
+An Altana session can fund the same round: a spend cap, an allowlist of USD₮ and USDC, and an expiry. `pnpm -F @earmark/agent altana:grant` quotes the registration fee. It sends only with `--send`. The Textile swap is still sent by the agent wallet, so the event tag is on that calldata.
+
+`/signin <https url>` fills a stored Agent Vault login. It does not fill a card.
+
+No tagged swap, outside cNGN payment, Altana grant, verified-agent seat, or Agent Vault sign-in is claimed here until that transaction exists. The recipient is whoever the chat names with `/round`. The tag on a deploy is the tag in that deploy's environment.
 
 ## Docs
 

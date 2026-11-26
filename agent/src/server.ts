@@ -9,7 +9,9 @@ import { account, driveCount, listDrives, readDrive, readTokenInfo } from "./cha
 import { counts, getDrive, hasPlan, nextInstalment, paymentsFor, planCountFor, reconcileInstalments } from "./db.js";
 import { memoName } from "./format.js";
 import { driveCode, parseDriveRef } from "./driveCode.js";
-import { x402Guard, x402Handler, x402Middleware } from "./x402.js";
+import { roundHandler, x402Guard, x402Handler, x402Middleware } from "./x402.js";
+import { agentGate } from "./agentGate.js";
+import { loadRound, roundGuard, roundPublic } from "./roundService.js";
 import { linkHandler, nonceHandler, sessionHandler, statusHandler } from "./verify.js";
 import { isTestDrive, pickFeatured } from "./featured.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
@@ -80,12 +82,23 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      (req as { rawBody?: Buffer }).rawBody = buf;
+    },
+  }),
+);
+
+// The round gate runs before any x402 price, so an unsigned agent gets 401 and never a 402.
+app.use(agentGate);
+app.use(roundGuard);
 
 // x402 must sit ahead of the SPA fallback so the 402 challenge is not swallowed by index.html.
 app.use(x402Guard);
 app.use(x402Middleware());
 app.get("/x402/drive/:id", x402Handler);
+app.get("/x402/round", roundHandler);
 
 app.get("/api/verify/nonce", nonceHandler);
 app.post("/api/verify/link", linkHandler);
@@ -167,6 +180,14 @@ app.get("/api/buy", async (_req, res) => {
 });
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, agent: account.address, earmark: env.EARMARK_ADDRESS }));
+
+app.get("/api/round", async (_req, res) => {
+  try {
+    res.json(roundPublic(await loadRound()));
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
 
 function wantsHtml(req: { headers: { accept?: string } }) {
   const accept = String(req.headers.accept ?? "");

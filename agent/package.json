@@ -13,11 +13,16 @@
     "open-drive": "tsx scripts/open-drive.ts",
     "textile:quote": "tsx scripts/textile-quote.ts",
     "abapay:quote": "tsx scripts/abapay-quote.ts",
-    "bitrefill:quote": "tsx scripts/bitrefill-quote.ts"
+    "bitrefill:quote": "tsx scripts/bitrefill-quote.ts",
+    "altana:grant": "tsx scripts/altana-grant.ts",
+    "self:register": "tsx scripts/self-register.ts"
   },
   "dependencies": {
+    "@agentvault/playwright": "https://app.agentvault.io/sdk/agentvault-playwright.tgz",
+    "@altananetwork/sdk": "^1.2.0",
     "@celo/attribution-tags": "^0.3.0",
     "@libsql/client": "^0.17.4",
+    "@selfxyz/agent-sdk": "^0.3.1",
     "@x402/core": "^2.24.0",
     "@x402/evm": "^2.24.0",
     "@x402/express": "^2.24.0",

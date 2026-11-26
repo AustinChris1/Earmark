@@ -75,6 +75,9 @@ import { collectorIsHuman } from "./verify.js";
 import { aiEnabled, parseDriveRequest } from "./ai.js";
 import { driveCode, parseDriveRef } from "./driveCode.js";
 import { canStopAutopay, onAutopayNote, stopAutopay } from "./autopay.js";
+import { parseRound } from "./round.js";
+import { canStopRound, onRoundNote, openRound, roundStatusText, stopRound } from "./roundService.js";
+import { signInTo } from "./vaultSignin.js";
 
 let bot: Bot | null = null;
 
@@ -889,6 +892,35 @@ function registerHandlers(b: Bot) {
 
   b.command("verify", (ctx) => showVerify(ctx));
 
+  b.command("round", async (ctx) => {
+    if (!ctx.from) return;
+    const parsed = parseRound((ctx.match ?? "").trim());
+    if (parsed.kind === "error") return ctx.reply(escape(parsed.error), HTML);
+    if (parsed.kind === "status") return ctx.reply(await roundStatusText(), HTML);
+    if (parsed.kind === "stop") {
+      if (!(await canStopRound(String(ctx.from.id)))) return ctx.reply("Only whoever opened the round can stop it.");
+      await stopRound();
+      return ctx.reply("Thrift round stopped. Nothing more will be swapped or sent.");
+    }
+    const opened = await openRound({
+      recipient: parsed.recipient,
+      cngn: parsed.cngn,
+      due: parsed.due,
+      label: parsed.label,
+      chatId: chatId(ctx),
+      openerTg: String(ctx.from.id),
+    });
+    if (!opened.ok) return ctx.reply(escape(opened.error), HTML);
+    return ctx.reply(opened.text, HTML);
+  });
+
+  b.command("signin", async (ctx) => {
+    const raw = (ctx.match ?? "").trim();
+    if (!raw) return ctx.reply("Send /signin and the https address of the site.");
+    const result = await signInTo(raw);
+    return ctx.reply(escape(result.detail));
+  });
+
   b.command("close", async (ctx) => {
     // "/close" closes this chat's latest drive; "/close 2" closes drive 2, from wherever it was opened.
     const typed = (ctx.match ?? "").trim();
@@ -933,6 +965,16 @@ function registerHandlers(b: Bot) {
       await ctx.answerCallbackQuery({ text: "Stopped" });
       await ctx.editMessageReplyMarkup().catch(() => {});
       return ctx.reply("🔁 Auto top-up stopped. Nothing more will be opened or paid.");
+    }
+
+    if (data === "round:stop") {
+      if (!ctx.from || !(await canStopRound(String(ctx.from.id)))) {
+        return ctx.answerCallbackQuery({ text: "Only whoever opened the round can stop it.", show_alert: true });
+      }
+      await stopRound();
+      await ctx.answerCallbackQuery({ text: "Stopped" });
+      await ctx.editMessageReplyMarkup().catch(() => {});
+      return ctx.reply("Thrift round stopped. Nothing more will be swapped or sent.");
     }
 
     if (data === CB.dismiss) {
@@ -1210,6 +1252,12 @@ export function startBot(): Bot | null {
       ...(withStop ? { reply_markup: new InlineKeyboard().text("⏹ Stop auto top-up", "ap:stop") } : {}),
     });
   });
+  onRoundNote(async (chat, html, withStop) => {
+    await bot!.api.sendMessage(chat, html, {
+      ...HTML,
+      ...(withStop ? { reply_markup: new InlineKeyboard().text("⏹ Stop round", "round:stop") } : {}),
+    });
+  });
   bot.catch((err) => console.error("bot:", err.error));
   void bot.start({
     onStart: async (me) => {
@@ -1227,6 +1275,8 @@ export function startBot(): Bot | null {
         { command: "menu", description: "Show the button menu" },
         { command: "verify", description: "Prove you are a real person, once" },
         { command: "close", description: "Close the drive, or /close <code>" },
+        { command: "round", description: "Pay one person in cNGN on a set date" },
+        { command: "signin", description: "Sign in on a site with Agent Vault" },
         { command: "help", description: "What Earmark does" },
       ];
       await bot!.api.setMyCommands(commands).catch(() => {});
