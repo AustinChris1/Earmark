@@ -60,6 +60,7 @@ const client = sdk.createClient({
 });
 const admin = sdk.signerFromPrivateKey(adminKey);
 const wallet = await client.createWallet({ signer: admin });
+console.log("Admin", admin.address);
 console.log("Altana wallet", wallet.address);
 
 const permissions = {
@@ -75,11 +76,12 @@ const grant = {
   permissions,
   expiry,
   chainId: 42220,
-  feeToken: usdt.address as Address,
+  feeToken: sdk.NATIVE_TOKEN,
   x402Tokens: [usdt.address, usdc.address] as Address[],
 };
 
 const quote = await client.quoteGrantSession(grant);
+for (const line of quote.lines ?? []) console.log(sdk.formatQuoteLine(line, sdk.CELO));
 for (const line of quote.balances ?? []) {
   const dec = line.decimals ?? 18;
   console.log(
@@ -110,3 +112,9 @@ upsertEnv("ALTANA_SESSION_PATH", sessionFile);
 upsertEnv("ALTANA_SESSION_JSON", serialized);
 console.log("Session stored. The key is in .env and was not printed.");
 console.log("Grant", session.transactionHash ?? "(see the legs)");
+for (const leg of session.legs ?? []) {
+  console.log("leg", leg.chainId, leg.kind, leg.status, leg.transactionHash ?? "", leg.reason ?? "");
+  if (leg.rootRegistration) {
+    console.log("root", leg.rootRegistration.status, leg.rootRegistration.transactionHash ?? "");
+  }
+}

@@ -36,6 +36,8 @@ import {
 import { intlCountries, intlOperators, intlPlans } from "./abapayIntl.js";
 import { payOptions } from "./corridor.js";
 import { corridorQuoteHandler, corridorStatusHandler, corridorSubmitHandler } from "./corridorService.js";
+import { sessionConfigured } from "./altana.js";
+import { vaultConfigured } from "./vaultSignin.js";
 import { drivePageHtml, homepageLiveSnippet, noLiveDriveHtml } from "./publicHtml.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -115,6 +117,8 @@ app.get("/api/config", (_req, res) =>
     explorer: explorerUrl,
     agent: account.address,
     tokens: TOKENS,
+    altana: sessionConfigured(),
+    vault: vaultConfigured(),
   }),
 );
 
