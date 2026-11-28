@@ -60,6 +60,8 @@ const COINS: { img: string; coin: string; money: string }[] = [
   { img: "/flags/ng.svg", coin: "cNGN", money: "Naira" },
   { img: "/flags/ar.svg", coin: "wARS", money: "Pesos" },
   { img: "/flags/br.svg", coin: "wBRL", money: "Reais" },
+  { img: "/flags/co.svg", coin: "wCOP", money: "Pesos" },
+  { img: "/flags/id.svg", coin: "IDRX", money: "Rupiah" },
   { img: "/logos/tether.svg", coin: "USD₮", money: "Dollars" },
   { img: "/flags/us.svg", coin: "USA₮", money: "Dollars" },
 ];
@@ -85,6 +87,10 @@ const FAQ: { q: string; a: string }[] = [
   {
     q: "Which money?",
     a: "A drive collects one coin. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos, reais, Colombian pesos, naira or rupiah; Earmark swaps them in.",
+  },
+  {
+    q: "Can the group pay on a date?",
+    a: "Yes. A thrift round locks an address and a date. On that date, tracked dollars become naira and only that address receives them.",
   },
 ];
 
@@ -325,6 +331,27 @@ export function Landing() {
               ))}
             </ul>
           </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="font-display text-4xl tracking-[-0.02em] md:text-5xl">On a date.</h2>
+          <p className="mt-3 max-w-xl text-[15px]" style={{ color: "var(--text-muted)" }}>
+            A thrift round locks an address. On the date, the dollars the group tracked become naira, and only that address receives them.
+          </p>
+          <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+            {[
+              ["Who may pay", "An agent with no Self Agent ID is turned away before it can pay."],
+              ["Who may fund it", "An Altana session can fund the round, inside a daily cap, until it expires."],
+              ["A sign-in", "A saved login signs in on the web. Earmark never sees the password."],
+            ].map(([title, line]) => (
+              <li key={title} className="rounded-2xl p-5" style={{ background: "var(--bg-sunken)" }}>
+                <span className="block font-semibold">{title}</span>
+                <span className="mt-1 block text-[15px]" style={{ color: "var(--text-muted)" }}>
+                  {line}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Questions people ask before they send money */}

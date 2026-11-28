@@ -59,6 +59,48 @@ Earmark records who signed each x402 payment and forwards it into the drive **on
 
 A collector can split each share into instalments: daily, weekly, fortnightly or monthly. The agent nudges each person when theirs falls due, at most once a day, and never chases someone who already paid ahead. Instalment status is recomputed from the payments every time, so a restart cannot leave it wrong.
 
+## A thrift round
+
+A savings group can name one address and one date. `/round <address> <cNGN> <YYYY-MM-DD>` opens it. On that date, USD₮ the round has tracked is swapped on Textile to cNGN and transferred to that address. Nothing else in the agent wallet is spent.
+
+Tracked means two things only: an x402 seat whose authorisation the token has confirmed, or a pull from an Altana session. A plain transfer into the agent is not part of the round. The address cannot be one of the team's own wallets. Textile's firm quote sells at least 1 USD₮, so a smaller round cannot settle. The round also refuses to send unless the attribution tag is `celo_75d27c717f3d`.
+
+`/round` on its own shows the status. `/round stop` ends it, and nothing more is swapped.
+
+## Who may pay the seat
+
+`GET /x402/round` asks for 1 USD₮. A request with no Self Agent ID gets `401` and no price. A signed agent is checked on Celo mainnet, then pays. That payment is recorded on the round. It is not forwarded into a drive.
+
+This is separate from the passport check below, and it does not replace ERC-8004 agent 9806. Human payments on `/x402/drive/:id` are not gated.
+
+The seat that paid was Self Agent ID 232, `0x0607eCDB3467757F2Fe79bb9b9aCc74b9B53a527`. It was funded in [0x82763799…](https://celoscan.io/tx/0x8276379951b8b583806a3b4c0f0c235a373037d80f841beb7265989038f41ff7) and the seat settled in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f).
+
+## A session with a limit
+
+An Altana session can fund the same round. The live one allows 5 USD₮ and 5 USDC a day, may call only those two contracts, and expires on 31 December 2026. It cannot send the Textile swap. The agent wallet does, so the event tag is on that transaction.
+
+The session wallet is `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`. It was granted in [0xf126f575…](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4) and pulled 1 USD₮ in [0x27889acc…](https://celoscan.io/tx/0x27889acca8f40b51b57aefd085dfe5d26bbd4cff69efba5aa123bd285f73602d).
+
+## Signing in
+
+`/signin` and an https address fills a login stored in Agent Vault. The password stays there. Earmark does not fill a card. On 28 November 2026 this signed in at <https://www.outreachy.org/login/>.
+
+## Settled corridors
+
+Each row is 1 USD₮ sold on Textile by the agent `0x178977E82c4Df50D5a7465F4495170DFF9275363` and delivered to `0xC2F694688500FbCD0F78bBcBc1BDeb3d5A3e8272`. The tag is on every swap. Mexican pesos (wMXN) have no maker online, so that pair was not swapped. The thrift command itself pays cNGN. The other coins are the same Textile path a drive already uses.
+
+| Coin | Received | Swap | Delivery |
+|---|---|---|---|
+| cNGN | 1,438.469451 | [0xa590f091…](https://celoscan.io/tx/0xa590f091a7a5736f86ddb3762b79541d7ef91d67b148c549b385267b1009e2aa) | [0x597c3851…](https://celoscan.io/tx/0x597c38513563f3d7b7abac385fc170fb3e1df1459406673f4c7d632583358af8) |
+| cNGN | 1,438.719917 | [0x7815ffb7…](https://celoscan.io/tx/0x7815ffb7aebc13b723249356842451bbc376a8743175baf17a303a1602349c6e) | [0x20669c88…](https://celoscan.io/tx/0x20669c88fbda7eac9654bd0106a13b2364820339e242014b1208c01e32e6ead7) |
+| cNGN | 1,440.569022 | [0x80a09b80…](https://celoscan.io/tx/0x80a09b80e008c6f28aba0c46db791be0f8d2616a401885c648210e72a1f722af) | [0x76fd164f…](https://celoscan.io/tx/0x76fd164f36db303f5ad29f54c02b24bca6ed81e2a5e361de71d810622a3b74a0) |
+| IDRX | 18,443.45 | [0x3925a488…](https://celoscan.io/tx/0x3925a4886c257890d6028da912f07bd82064fd0f4ff649e85e3f379b9ee719e6) | [0xd97f0219…](https://celoscan.io/tx/0xd97f0219c8c75d0e06aaa2e4b644b381f383ceb9cb52f53f23c817c325b950e6) |
+| wARS | 1,743.304813002062740079 | [0x6719565f…](https://celoscan.io/tx/0x6719565f2089d57c20398b375f03e912c62110f208910903e277767b5073ee43) | [0xc1c86273…](https://celoscan.io/tx/0xc1c86273b14d86235e3c4085fe18e7d790bea3e7e54afadff0acbc490519d6de) |
+| wBRL | 5.559169395089412322 | [0xf4212288…](https://celoscan.io/tx/0xf4212288385b3fc3b5c5bd72d5157e16bf27b6989ae86c961510ab2b59848737) | [0xcef08e4a…](https://celoscan.io/tx/0xcef08e4aefdde3393b7dfb90e85104bd44816c1cb28e5663acb487a6fefa83b6) |
+| wCOP | 3,471.96524565570696337 | [0x060ac05f…](https://celoscan.io/tx/0x060ac05f9d4fe39f2f347aba6dd480ef7794b2987a5851a4805b09fa2e885abb) | [0x613860d0…](https://celoscan.io/tx/0x613860d0fa5cb8cd17d5971cdcdb7f4d88f09300c6e3a50c4752d2bd54ce99dd) |
+
+The wBRL delivery is a plain transfer. That token reverts when the attribution suffix is attached, so the tag is on the swap only. The first two cNGN deliveries, 2,877.189368 together, were later sent on by that wallet. The 1,440.569022 cNGN row is a separate payment.
+
 ## Proof of personhood
 
 A drive names where money must land, so the risk is someone publishing a fake landlord. A collector can prove they are a real person once with [Self](https://self.xyz): a passport or ID is read on their own phone, and Self mints a badge to their wallet. Earmark never sees the document. Self does not accept every document yet, so the check is not enforced everywhere.

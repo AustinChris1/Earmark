@@ -19,6 +19,10 @@ A drive collects one coin, but people do not all hold it. A share can be paid in
 
 So an aunt in Buenos Aires can pay her share of a Lagos light bill in pesos, and the meter still gets paid in naira.
 
+## On a date
+
+A thrift round is one payout. The group names an address and a date. On that date, USD₮ the round tracked is swapped to cNGN and sent only to that address. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round inside a daily cap. The steps and the settlements are in [How it works](./how-it-works.md).
+
 ## Who it is for
 
 - **Families and diaspora** paying for one thing together: fees, a medical bill, rent

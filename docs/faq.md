@@ -30,6 +30,14 @@ On a bill drive, unused money comes back after the provider is paid. If the bill
 
 Any Celo wallet with a browser or a connect button: MetaMask, Rabby, Valora and MiniPay's injected wallet. Twenty six Celo stablecoins, each checked on chain before it was listed: the dollar coins (USDT, USDC, USAT, USDm), cNGN and NGNm for naira, IDRX for rupiah, the Mento local currencies (KESm, GHSm, ZARm, XOFm, BRLm, COPm and more) and Ripio's wFIAT for Latin America (wARS, wBRL, wMXN, wCOP, wPEN, wCLP). A drive is opened in one token. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos (wARS), reais (wBRL), Colombian pesos (wCOP), naira (cNGN) or rupiah (IDRX), and Earmark swaps those in. The pay page opens on the coins that can pay that drive. Search finds the rest and says when one is not accepted. Earmark is not yet listed in MiniPay Discover, so open the pay link in MiniPay's browser rather than through a Discover wrapper.
 
+## Can a group pay on a date?
+
+Yes. `/round` locks an address and a date. On that date, USD₮ the round tracked is swapped to cNGN and sent only to that address. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round, inside a daily cap, until the session expires. The rest of the agent wallet is not used.
+
+## Can Earmark sign in on a website for me?
+
+`/signin` and an https address fills a login you stored in Agent Vault. The password stays there. Earmark does not see it, and it does not fill a card.
+
 ## Can someone outside the chat, or another agent, pay a share?
 
 Yes. Every open drive is also an x402 endpoint: a request to it answers 402 with the price, and an agent or a script pays in USDT, USDC or USAT through Celo's facilitator with no human in the loop. That is the diaspora leg: a relative abroad, or their agent, pays into the same locked destination without a local bank account.

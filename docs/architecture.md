@@ -6,11 +6,14 @@
 Telegram group ─┐
 browser /app   ─┼─► agent (Node) ─► Earmark.sol on Celo ─► locked wallet
 another agent  ─┘        │
-   (x402)                ├─ Textile FX ── swaps pesos, reais, naira, dollars
+   (x402)                ├─ Textile FX ── swaps pesos, reais, naira, rupiah, dollars
                          ├─ AbaPay ────── pays bills over x402
+                         ├─ Altana ────── a capped session can fund a thrift round
+                         ├─ Agent Vault ─ signs in on a site; the password stays there
                          ├─ buy ───────── buys a model and a backup node, per call
                          ├─ Turso ─────── chat state, shares, plans, bills
-                         └─ Self ──────── is this collector a person
+                         ├─ Self ──────── is this collector a person
+                         └─ Self Agent ID  who may pay the thrift seat
 ```
 
 | Path | Holds |
@@ -34,6 +37,10 @@ No withdraw, no owner, no pause, no upgrade. A wrong destination cannot be rescu
 | `scheduler.ts` | Nudges instalments that fell due |
 | `x402.ts` | Answers 402, records who signed, forwards once the payment settled |
 | `corridor.ts`, `corridorService.ts`, `textile.ts` | Paying in another coin: quote, firm RFQ, swap, contribute, return the rest |
+| `round.ts`, `roundService.ts` | One thrift round: tracked USD₮, one date, cNGN to the locked address |
+| `agentGate.ts` | Self Agent ID on `/x402/round`. No signature means no price |
+| `altana.ts` | Pulls USD₮ or USDC from a stored session, inside its cap |
+| `vaultSignin.ts` | Fills a stored Agent Vault login. Never a card |
 | `bills.ts`, `billService.ts` | Bill drives: price, pay, return change, refund failures |
 | `abapay.ts`, `abapayIntl.ts` | AbaPay's x402 endpoint and its international catalogue |
 | `ripio.ts` | Ripio on-ramp and off-ramp links |
@@ -43,7 +50,7 @@ No withdraw, no owner, no pause, no upgrade. A wrong destination cannot be rescu
 
 ## Money the agent holds, and how it is kept safe
 
-The agent wallet holds money in three cases: a bill drive's pool, a payment waiting for its swap, and an x402 payment waiting to be forwarded. All three share one wallet, so no step trusts the wallet balance.
+The agent wallet holds money in four cases: a bill drive's pool, a payment waiting for its swap, an x402 payment waiting to be forwarded, and USD₮ a thrift round has tracked until its date. All of them share one wallet, so no step trusts the wallet balance. The round spends only what it tracked.
 
 - **x402:** a payment is forwarded only when the token's `authorizationState` says that payer's exact authorisation was used.
 - **Swaps:** each payment is a row tied to its own transaction hash, run one at a time. Every path ends with the drive paid and the rest returned, or everything returned.

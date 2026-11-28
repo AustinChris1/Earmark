@@ -43,7 +43,7 @@ Lock the collection to the wallet of whoever is booking, split it evenly, and le
 
 In a rotating savings group, every month one member receives everyone's contribution. The whole thing runs on trust in whoever is holding the pot.
 
-Each month, open a collection locked to that month's recipient. The destination is fixed before anyone pays, and the record of who paid is in the chat and on chain.
+Each month, open a collection locked to that month's recipient. The destination is fixed before anyone pays, and the record of who paid is in the chat and on chain. For one payout on a known date, `/round` does it in naira: tracked dollars are swapped on that date and sent only to the member whose turn it is.
 
 ## 7. Association dues
 

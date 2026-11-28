@@ -62,15 +62,29 @@ Earmark pays a wallet address, not a bank account. It guarantees the money reach
 
 ## Agents Open for Business
 
-A thrift round pays one locked address in cNGN on a date. `/round <address> <cNGN> <YYYY-MM-DD>` opens it. Tracked USD₮ is swapped on Textile and the cNGN is transferred to that address. The round refuses a team wallet, refuses an amount under 1 cNGN, and refuses to send unless `ATTRIBUTION_TAG` is `celo_75d27c717f3d`. It does not spend the rest of the agent wallet.
+Built from 20 November 2026. The attribution tag on this deploy is `celo_75d27c717f3d`.
 
-`GET /x402/round` takes a seat in USD₮. A request with no Self Agent ID gets `401` and no price. A signed agent is checked on Celo mainnet, then pays. The seat is recorded on the round. It is not forwarded into a drive. Human drive payments stay on `/x402/drive/:id` and are not gated.
+A thrift round pays one locked address in cNGN on a date. `/round <address> <cNGN> <YYYY-MM-DD>` opens it. Only tracked USD₮ is swapped: an x402 seat, or a pull from an Altana session. The rest of the agent wallet is not spent. The round refuses a team wallet and refuses to send on any other tag. Textile's firm quote sells at least 1 USD₮, so a smaller round cannot settle.
 
-An Altana session can fund the same round: a spend cap, an allowlist of USD₮ and USDC, and an expiry. `pnpm -F @earmark/agent altana:grant` quotes the registration fee. It sends only with `--send`. The Textile swap is still sent by the agent wallet, so the event tag is on that calldata.
+`GET /x402/round` is a seat of 1 USD₮. A request with no Self Agent ID gets `401` and no price. A signed agent is checked on Celo, then pays. That seat is not forwarded into a drive. Human drive payments stay on `/x402/drive/:id` and are not gated. ERC-8004 agent 9806 is unchanged. The agent that paid the seat is Self Agent ID 232 at `0x0607eCDB3467757F2Fe79bb9b9aCc74b9B53a527`: funded in [0x82763799…](https://celoscan.io/tx/0x8276379951b8b583806a3b4c0f0c235a373037d80f841beb7265989038f41ff7), settled in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f).
 
-`/signin <https url>` fills a stored Agent Vault login. It does not fill a card.
+An Altana session can fund the same round. The live session allows 5 USD₮ and 5 USDC a day, only those two contracts, until 31 December 2026. It cannot call Textile. The agent wallet sends the tagged swap. The session wallet is `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`, granted in [0xf126f575…](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4), and it pulled 1 USD₮ in [0x27889acc…](https://celoscan.io/tx/0x27889acca8f40b51b57aefd085dfe5d26bbd4cff69efba5aa123bd285f73602d). `pnpm -F @earmark/agent altana:grant` quotes the fee. It sends only with `--send`.
 
-No tagged swap, outside cNGN payment, Altana grant, verified-agent seat, or Agent Vault sign-in is claimed here until that transaction exists. The recipient is whoever the chat names with `/round`. The tag on a deploy is the tag in that deploy's environment.
+`/signin <https url>` fills a stored Agent Vault login and does not fill a card. On 28 November 2026 it signed in at <https://www.outreachy.org/login/>.
+
+Each row below is 1 USD₮ sold on Textile by the agent `0x178977E82c4Df50D5a7465F4495170DFF9275363` and delivered to `0xC2F694688500FbCD0F78bBcBc1BDeb3d5A3e8272`. The tag is on every swap. Mexican pesos (wMXN) have no maker online, so that pair was not swapped.
+
+| Coin | Received | Swap | Delivery |
+|---|---|---|---|
+| cNGN | 1,438.469451 | [0xa590f091…](https://celoscan.io/tx/0xa590f091a7a5736f86ddb3762b79541d7ef91d67b148c549b385267b1009e2aa) | [0x597c3851…](https://celoscan.io/tx/0x597c38513563f3d7b7abac385fc170fb3e1df1459406673f4c7d632583358af8) |
+| cNGN | 1,438.719917 | [0x7815ffb7…](https://celoscan.io/tx/0x7815ffb7aebc13b723249356842451bbc376a8743175baf17a303a1602349c6e) | [0x20669c88…](https://celoscan.io/tx/0x20669c88fbda7eac9654bd0106a13b2364820339e242014b1208c01e32e6ead7) |
+| cNGN | 1,440.569022 | [0x80a09b80…](https://celoscan.io/tx/0x80a09b80e008c6f28aba0c46db791be0f8d2616a401885c648210e72a1f722af) | [0x76fd164f…](https://celoscan.io/tx/0x76fd164f36db303f5ad29f54c02b24bca6ed81e2a5e361de71d810622a3b74a0) |
+| IDRX | 18,443.45 | [0x3925a488…](https://celoscan.io/tx/0x3925a4886c257890d6028da912f07bd82064fd0f4ff649e85e3f379b9ee719e6) | [0xd97f0219…](https://celoscan.io/tx/0xd97f0219c8c75d0e06aaa2e4b644b381f383ceb9cb52f53f23c817c325b950e6) |
+| wARS | 1,743.304813002062740079 | [0x6719565f…](https://celoscan.io/tx/0x6719565f2089d57c20398b375f03e912c62110f208910903e277767b5073ee43) | [0xc1c86273…](https://celoscan.io/tx/0xc1c86273b14d86235e3c4085fe18e7d790bea3e7e54afadff0acbc490519d6de) |
+| wBRL | 5.559169395089412322 | [0xf4212288…](https://celoscan.io/tx/0xf4212288385b3fc3b5c5bd72d5157e16bf27b6989ae86c961510ab2b59848737) | [0xcef08e4a…](https://celoscan.io/tx/0xcef08e4aefdde3393b7dfb90e85104bd44816c1cb28e5663acb487a6fefa83b6) |
+| wCOP | 3,471.96524565570696337 | [0x060ac05f…](https://celoscan.io/tx/0x060ac05f9d4fe39f2f347aba6dd480ef7794b2987a5851a4805b09fa2e885abb) | [0x613860d0…](https://celoscan.io/tx/0x613860d0fa5cb8cd17d5971cdcdb7f4d88f09300c6e3a50c4752d2bd54ce99dd) |
+
+The wBRL delivery is a plain transfer. That token reverts when the attribution suffix is attached, so the tag is on the swap only. The first two cNGN deliveries, 2,877.189368 together, were later sent on by that wallet. The 1,440.569022 cNGN row is a separate payment.
 
 ## Docs
 
@@ -147,7 +161,7 @@ That is the whole trust story: the destination is fixed before the first naira a
 
 ### Token addresses (Celo mainnet, verified on chain)
 
-The four most used; the full list of 25, with decimals and fee currencies, is in [`agent/src/config.ts`](agent/src/config.ts).
+The four most used; the full list of 26, with decimals and fee currencies, is in [`agent/src/config.ts`](agent/src/config.ts).
 
 | Token | Address | Decimals | Gas adapter |
 |---|---|---|---|
