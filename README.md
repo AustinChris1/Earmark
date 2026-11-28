@@ -72,7 +72,7 @@ An Altana session can fund the same round. The live session allows 5 USD₮ and 
 
 `/signin <https url>` fills a stored Agent Vault login and does not fill a card. On 28 November 2026 it signed in at <https://www.outreachy.org/login/>.
 
-Each row below is 1 USD₮ sold on Textile by the agent `0x178977E82c4Df50D5a7465F4495170DFF9275363` and delivered to `0xC2F694688500FbCD0F78bBcBc1BDeb3d5A3e8272`. The tag is on every swap. Mexican pesos (wMXN) have no maker online, so that pair was not swapped.
+Each row below is USD₮ sold on Textile by the agent `0x178977E82c4Df50D5a7465F4495170DFF9275363` and delivered to `0xC2F694688500FbCD0F78bBcBc1BDeb3d5A3e8272`. The tag is on every swap. Mexican pesos (wMXN) have no maker online, so that pair was not swapped. The last IDRX row sold 1.05 USD₮. Textile will not buy IDRX back below 18,451, and the earlier 18,443.45 was short of that.
 
 | Coin | Received | Swap | Delivery |
 |---|---|---|---|
@@ -80,6 +80,7 @@ Each row below is 1 USD₮ sold on Textile by the agent `0x178977E82c4Df50D5a746
 | cNGN | 1,438.719917 | [0x7815ffb7…](https://celoscan.io/tx/0x7815ffb7aebc13b723249356842451bbc376a8743175baf17a303a1602349c6e) | [0x20669c88…](https://celoscan.io/tx/0x20669c88fbda7eac9654bd0106a13b2364820339e242014b1208c01e32e6ead7) |
 | cNGN | 1,440.569022 | [0x80a09b80…](https://celoscan.io/tx/0x80a09b80e008c6f28aba0c46db791be0f8d2616a401885c648210e72a1f722af) | [0x76fd164f…](https://celoscan.io/tx/0x76fd164f36db303f5ad29f54c02b24bca6ed81e2a5e361de71d810622a3b74a0) |
 | IDRX | 18,443.45 | [0x3925a488…](https://celoscan.io/tx/0x3925a4886c257890d6028da912f07bd82064fd0f4ff649e85e3f379b9ee719e6) | [0xd97f0219…](https://celoscan.io/tx/0xd97f0219c8c75d0e06aaa2e4b644b381f383ceb9cb52f53f23c817c325b950e6) |
+| IDRX | 19,381.71 | [0xd3542305…](https://celoscan.io/tx/0xd35423057e54b381c306adc2e601ed69e04c31a7a0b85a96e62d880ce3d94b4a) | [0xe5e5610a…](https://celoscan.io/tx/0xe5e5610a7dc7719d2e91fc7eb4e20925b2c2186c061f345cee2e93db5308a87b) |
 | wARS | 1,743.304813002062740079 | [0x6719565f…](https://celoscan.io/tx/0x6719565f2089d57c20398b375f03e912c62110f208910903e277767b5073ee43) | [0xc1c86273…](https://celoscan.io/tx/0xc1c86273b14d86235e3c4085fe18e7d790bea3e7e54afadff0acbc490519d6de) |
 | wBRL | 5.559169395089412322 | [0xf4212288…](https://celoscan.io/tx/0xf4212288385b3fc3b5c5bd72d5157e16bf27b6989ae86c961510ab2b59848737) | [0xcef08e4a…](https://celoscan.io/tx/0xcef08e4aefdde3393b7dfb90e85104bd44816c1cb28e5663acb487a6fefa83b6) |
 | wCOP | 3,471.96524565570696337 | [0x060ac05f…](https://celoscan.io/tx/0x060ac05f9d4fe39f2f347aba6dd480ef7794b2987a5851a4805b09fa2e885abb) | [0x613860d0…](https://celoscan.io/tx/0x613860d0fa5cb8cd17d5971cdcdb7f4d88f09300c6e3a50c4752d2bd54ce99dd) |
