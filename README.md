@@ -38,7 +38,8 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 
 | Piece | Where |
 |---|---|
-| Award | [Best Stablecoin Adoption](https://x.com/celo/status/2103473354309337550), Celo Agents at Work, September 2026 |
+| Agents at Work | [Best Stablecoin Adoption](https://x.com/celo/status/2103473354309337550), September 2026 |
+| Open Rails | [1st place, USA₮ with x402](https://x.com/celo/status/2121241718356140237), $750, November 2026 |
 | Contract | [`0x93316de31b4f891c56cf3b65a3f96aa6b04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae) on Celo mainnet |
 | Source | [Verified on Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae), exact match of the deployed bytecode |
 | Agent identity | [ERC-8004 agent 9806](https://8004scan.io/agents/celo/9806) |

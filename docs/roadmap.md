@@ -24,6 +24,11 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 | **Celo** | The contract and every payment | Everything stops |
 | **Ripio** | Buying and cashing out local money | Links only; Earmark never holds the money |
 | **buy** | Reading a typed sentence, backup node | Falls back to Earmark's own key and nodes |
+| **Self Agent ID** | Who may pay the thrift seat | The seat answers 503 and takes no payment. Drives are not gated |
+| **Altana** | Funding a thrift round from a granted session | That pull stops. An x402 seat can still fund the round |
+| **Agent Vault** | Signing in from `/signin` | Sign-in stops. The password was never here |
+
+A collection, a bill and a swap do not call Altana, Agent Vault or Self Agent ID. If one of them stops, only that row stops.
 
 AbaPay is the single point of failure worth naming. It has already happened once: their airtime supplier had an outage, the bill could not be delivered, and everyone was refunded within minutes. That is the designed behaviour, but one provider is still one provider.
 

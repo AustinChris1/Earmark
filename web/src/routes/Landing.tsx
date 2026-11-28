@@ -23,8 +23,9 @@ import { getStats, type Stats } from "../lib/api";
 
 const AGENT_ID = 9806;
 const CONTRACT = "0x93316de31b4f891c56cf3b65a3f96aa6b04192ae";
-// Celo's own winners announcement for Agents at Work, September 2026.
+// Celo's own winners posts. Agents at Work, September 2026, and Open Rails, November 2026.
 const AWARD_URL = "https://x.com/celo/status/2103473354309337550";
+const OPEN_RAILS_URL = "https://x.com/celo/status/2121241718356140237";
 const SOURCE_URL = "https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae";
 const BOT_URL = "https://t.me/Earmarked_bot";
 
@@ -198,6 +199,10 @@ export function Landing() {
               <li className="flex items-center gap-2">
                 <Trophy className="h-4 w-4" style={{ color: "var(--accent)" }} />
                 Best Stablecoin Adoption
+              </li>
+              <li className="flex items-center gap-2">
+                <Trophy className="h-4 w-4" style={{ color: "var(--accent)" }} />
+                1st, USA₮ with x402
               </li>
               <li className="flex items-center gap-2">
                 <img src="/logos/celo.png" alt="" className="h-4 w-4 rounded" />
@@ -374,10 +379,7 @@ export function Landing() {
           <div className="relative overflow-hidden rounded-[1.75rem] px-6 py-12 md:px-12 md:py-14" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>
             <div className="grid gap-10 md:grid-cols-[1.2fr_1fr] md:items-end">
               <div>
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <Trophy className="h-4 w-4" /> Best Stablecoin Adoption, Celo Agents at Work
-                </p>
-                <h2 className="mt-4 font-display text-4xl leading-[1.05] tracking-[-0.02em] text-balance md:text-6xl">
+                <h2 className="font-display text-4xl leading-[1.05] tracking-[-0.02em] text-balance md:text-6xl">
                   Name the bill. Lock the place.
                 </h2>
                 {stats && stats.payments > 0 && (
@@ -401,7 +403,8 @@ export function Landing() {
                   { href: `https://celoscan.io/address/${contract}`, label: "Contract", value: short(contract) },
                   { href: SOURCE_URL, label: "Source", value: "Verified, exact match" },
                   { href: `https://8004scan.io/agents/celo/${AGENT_ID}`, label: "Agent identity", value: `ERC-8004 #${AGENT_ID}` },
-                  { href: AWARD_URL, label: "Award", value: "Best Stablecoin Adoption" },
+                  { href: AWARD_URL, label: "Agents at Work", value: "Best Stablecoin Adoption" },
+                  { href: OPEN_RAILS_URL, label: "Open Rails", value: "1st, USA₮ with x402" },
                 ].map((p) => (
                   <li key={p.label}>
                     <a
