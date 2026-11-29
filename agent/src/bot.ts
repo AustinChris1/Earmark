@@ -125,6 +125,21 @@ function payLink(driveId: number, tgId: number | string, name: string, amount?: 
 
 const HTML = { parse_mode: "HTML" as const, link_preview_options: { is_disabled: true } };
 
+/**
+ * The bot is public. A thrift round can pull from the owner's Altana session, and /signin uses the
+ * owner's stored logins, so only the owner may start either. Exported for tests.
+ */
+export function isOwner(tgId: number | string | undefined, owners: readonly string[] = env.OWNER_TG_IDS): boolean {
+  return tgId !== undefined && owners.includes(String(tgId));
+}
+
+function ownerOnly(ctx: Context): string | null {
+  if (isOwner(ctx.from?.id)) return null;
+  return env.OWNER_TG_IDS.length
+    ? "Only the owner of this Earmark can do that."
+    : `Only the owner of this Earmark can do that, and no owner is set. Your Telegram id is ${ctx.from?.id ?? "unknown"}; set OWNER_TG_IDS to it on the host.`;
+}
+
 async function ask(ctx: Context, text: string) {
   // Privacy mode hides a normal group message. A leading slash is delivered, so nobody taps Reply.
   const slash = await groupNeedsSlash(ctx);
@@ -897,6 +912,10 @@ function registerHandlers(b: Bot) {
     const parsed = parseRound((ctx.match ?? "").trim());
     if (parsed.kind === "error") return ctx.reply(escape(parsed.error), HTML);
     if (parsed.kind === "status") return ctx.reply(await roundStatusText(), HTML);
+    if (parsed.kind !== "stop") {
+      const refused = ownerOnly(ctx);
+      if (refused) return ctx.reply(refused);
+    }
     if (parsed.kind === "stop") {
       if (!(await canStopRound(String(ctx.from.id)))) return ctx.reply("Only whoever opened the round can stop it.");
       await stopRound();
@@ -916,6 +935,8 @@ function registerHandlers(b: Bot) {
 
   b.command("signin", async (ctx) => {
     const raw = (ctx.match ?? "").trim();
+    const refused = ownerOnly(ctx);
+    if (refused) return ctx.reply(refused);
     if (!raw) return ctx.reply("Send /signin and the https address of the site.");
     const result = await signInTo(raw);
     return ctx.reply(escape(result.detail));
@@ -1276,7 +1297,6 @@ export function startBot(): Bot | null {
         { command: "verify", description: "Prove you are a real person, once" },
         { command: "close", description: "Close the drive, or /close <code>" },
         { command: "round", description: "Pay one person in cNGN on a set date" },
-        { command: "signin", description: "Sign in on a site with Agent Vault" },
         { command: "help", description: "What Earmark does" },
       ];
       await bot!.api.setMyCommands(commands).catch(() => {});

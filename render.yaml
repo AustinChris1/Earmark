@@ -68,6 +68,10 @@ services:
         value: "0.07"
       # Auto top-up: repeat drive #17's ₦200 MTN bill once a day until the date, paid over x402 in
       # USA₮ from the derived auto-pay wallet. Remove AUTOPAY_UNTIL, or press Stop in the chat, to end it.
+      # Your Telegram id(s), comma separated. Only they can open a thrift round or run /signin.
+      # Unset, nobody can. The bot tells you your id if you try.
+      - key: OWNER_TG_IDS
+        sync: false
       - key: AUTOPAY_FROM_DRIVE
         value: "17"
       - key: AUTOPAY_UNTIL

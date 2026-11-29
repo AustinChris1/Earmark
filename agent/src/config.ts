@@ -117,6 +117,9 @@ export const env = {
   // bought from the account balance cannot be undone.
   BITREFILL_API_KEY: process.env.BITREFILL_API_KEY ?? "",
   BITREFILL_SPEND: process.env.BITREFILL_SPEND ?? "0",
+  // Telegram ids allowed to run the commands that spend or sign in as the owner (/round, /signin).
+  // Comma separated. Unset, nobody can, which is the safe default for a public bot.
+  OWNER_TG_IDS: (process.env.OWNER_TG_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 };
 
 export const ERC8004_IDENTITY_REGISTRY: Address = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
