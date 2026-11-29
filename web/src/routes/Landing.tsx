@@ -73,9 +73,9 @@ const RAILS: { img: string; name: string; what: string }[] = [
   { img: "/logos/textile.svg", name: "Textile FX", what: "Swaps local money" },
   { img: "/logos/ripio.png", name: "Ripio", what: "Pesos and reais in and out" },
   { img: "/logos/abapay.png", name: "AbaPay", what: "Pays bills over x402" },
-  { img: "/logos/telegram.svg", name: "Telegram", what: "Where the group lives" },
-  { img: "/logos/minipay.png", name: "MiniPay", what: "Pay from the phone" },
-  { img: "/logos/metamask.svg", name: "MetaMask", what: "Or any Celo wallet" },
+  { img: "/logos/self.png", name: "Self", what: "Checks the agents that pay" },
+  { img: "/logos/altana.svg", name: "Altana", what: "Capped sessions fund a round" },
+  { img: "/logos/agentvault.svg", name: "Agent Vault", what: "Signs in, keeps the password" },
 ];
 
 const FAQ: { q: string; a: string }[] = [
