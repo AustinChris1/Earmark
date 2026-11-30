@@ -4,7 +4,8 @@ import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { formatUnits } from "viem";
 import { account, ERC20_ABI, publicClient } from "./chain.js";
 import { env, tokenBySymbol } from "./config.js";
-import { buySpentSince, pendingIntents, recordBuyCall } from "./db.js";
+import { buySpentSince, pendingIntents, recordBuyCall, vaultPaidSince } from "./db.js";
+import { payThroughVault, VAULT_NOTE, vaultDailyLimit, vaultWallet } from "./agentVaultPay.js";
 
 /**
  * buy (usebuy.ai) is Celo's marketplace of paid services for agents. Earmark uses it for what it
@@ -109,11 +110,30 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
     const c = coin();
     const cap = dailyCap();
     if (!c || cap === 0n) throw new BuyUnavailable("buy is off");
-    if (Date.now() < pausedUntil) throw new BuyUnavailable(`buy refused the last payment; paused until ${new Date(pausedUntil).toISOString()}`);
     const { max } = BUY_SERVICES[service];
     const target = url ?? BUY_SERVICES[service].url;
-    const spent = await buySpentSince(c.symbol, Math.floor(Date.now() / 1000) - DAY);
+    const since = Math.floor(Date.now() / 1000) - DAY;
+    const spent = await buySpentSince(c.symbol, since);
     if (spent + max > cap) throw new BuyUnavailable(`buy budget for today is spent (${formatUnits(spent, c.decimals)} ${c.symbol})`);
+
+    // First choice: the owner's Agent Vault wallet pays, under the spending rules set there.
+    if (vaultWallet() && (await vaultPaidSince(since)) < vaultDailyLimit()) {
+      const method = (init.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
+      const v = await payThroughVault({
+        url: target,
+        method,
+        body: typeof init.body === "string" ? init.body : undefined,
+        maxAmount: formatUnits(max, c.decimals),
+        token: c.symbol,
+      });
+      if (v.outcome === "paid") {
+        await recordBuyCall({ service, amount: max.toString(), token: c.symbol, tx: v.txHash, ok: 1, note: VAULT_NOTE });
+        return new Response(v.body, { status: v.status, headers: { "Content-Type": "application/json" } });
+      }
+      console.log(`buy via Agent Vault: ${v.outcome}, ${v.reason}; paying from the agent wallet`);
+    }
+
+    if (Date.now() < pausedUntil) throw new BuyUnavailable(`buy refused the last payment; paused until ${new Date(pausedUntil).toISOString()}`);
 
     const send = (headers: Record<string, string> = {}) =>
       fetch(target, {

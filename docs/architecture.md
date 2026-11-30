@@ -9,7 +9,7 @@ another agent  ─┘        │
    (x402)                ├─ Textile FX ── swaps pesos, reais, naira, rupiah, dollars
                          ├─ AbaPay ────── pays bills over x402
                          ├─ Altana ────── a capped session can fund a thrift round
-                         ├─ Agent Vault ─ signs in on a site; the password stays there
+                         ├─ Agent Vault ─ signs in on a site, and its wallet pays buy calls
                          ├─ buy ───────── buys a model and a backup node, per call
                          ├─ Turso ─────── chat state, shares, plans, bills
                          ├─ Self ──────── is this collector a person
@@ -41,6 +41,7 @@ No withdraw, no owner, no pause, no upgrade. A wrong destination cannot be rescu
 | `agentGate.ts` | Self Agent ID on `/x402/round`. No signature means no price |
 | `altana.ts` | Pulls USD₮ or USDC from a stored session, inside its cap |
 | `vaultSignin.ts` | Fills a stored Agent Vault login. Never a card |
+| `agentVaultPay.ts` | Pays a buy call from the owner's Agent Vault wallet, inside its spending rules, before the agent wallet would |
 | `bills.ts`, `billService.ts` | Bill drives: price, pay, return change, refund failures |
 | `abapay.ts`, `abapayIntl.ts` | AbaPay's x402 endpoint and its international catalogue |
 | `ripio.ts` | Ripio on-ramp and off-ramp links |

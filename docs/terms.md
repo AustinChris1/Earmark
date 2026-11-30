@@ -57,7 +57,7 @@ Earmark works with other services, and each has its own terms:
 | **Ripio** | Lets you buy or cash out local money, in links you choose to open |
 | **Self** | Checks a person or an agent, when you choose to verify |
 | **Altana** | Lets a session you granted fund a thrift round, within the cap you set |
-| **Agent Vault** | Holds the logins `/signin` uses. The password stays there |
+| **Agent Vault** | Holds the logins `/signin` uses, and its wallet pays Earmark's buy calls under the owner's spending rules. The password and the key stay there |
 | **buy** | Sells Earmark the model that reads a typed sentence, and a backup node |
 | **Telegram** | Hosts the bot and the group chat |
 

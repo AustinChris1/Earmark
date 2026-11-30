@@ -37,7 +37,7 @@ Leaving a group removes you from that group's list. Payment records stay, becaus
 | Textile FX | Only Earmark's own wallet; it trades as the taker | When a share is swapped |
 | Ripio | Your wallet address and amount, in the link you choose to open | Only if you tap a Ripio link. Ripio runs its own identity checks |
 | Self | Nothing from Earmark. The document is read on your phone | Only if you verify |
-| Agent Vault | The https address you pass to `/signin` | When you ask Earmark to sign in. The password stays in Agent Vault |
+| Agent Vault | The https address you pass to `/signin`, and the buy route and price when its wallet pays one | When you ask Earmark to sign in, and when it buys its model or a backup node. The password and the wallet's key stay in Agent Vault |
 | Altana | A signed pull of USD₮ or USDC from a session you granted | When that session funds a thrift round |
 | buy (usebuy.ai) and Cencori, an AI gateway | The sentence you typed | Only when you describe a new drive in a sentence |
 | Render, Turso, Chainstack | Hosting, the database, chain reads | Always, as infrastructure |

@@ -729,6 +729,12 @@ export async function recordBuyCall(c: Omit<BuyCall, "created_at">) {
 }
 
 /** Atomic units of `token` signed away to buy since `since` (unix seconds). */
+/** buy calls Agent Vault's wallet paid since `since`, so its plan quota is not overrun. */
+export async function vaultPaidSince(since: number): Promise<number> {
+  const r = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM buy_calls WHERE ok = 1 AND note = 'agent vault' AND created_at >= ?`, [since]);
+  return Number(r?.n ?? 0);
+}
+
 export async function buySpentSince(token: string, since: number): Promise<bigint> {
   const rows = await all<{ amount: string }>(`SELECT amount FROM buy_calls WHERE token = ? AND created_at >= ?`, [token, since]);
   return rows.reduce((a, r) => a + BigInt(r.amount), 0n);

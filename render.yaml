@@ -70,6 +70,13 @@ services:
       # USA₮ from the derived auto-pay wallet. Remove AUTOPAY_UNTIL, or press Stop in the chat, to end it.
       # Your Telegram id(s), comma separated. Only they can open a thrift round or run /signin.
       # Unset, nobody can. The bot tells you your id if you try.
+      # Agent Vault's wallet pays buy calls first, under the owner's spending rules there.
+      # The handle is av_wallet_<userId> from Agent Vault's token catalog. Unset, buy is paid as before.
+      - key: AGENT_VAULT_WALLET
+        sync: false
+      # Payments a day through the vault; the plan caps payments a month (Plus: 100).
+      - key: AGENT_VAULT_DAILY
+        value: "3"
       - key: OWNER_TG_IDS
         sync: false
       - key: AUTOPAY_FROM_DRIVE
