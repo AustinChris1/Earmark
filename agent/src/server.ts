@@ -1,4 +1,4 @@
-import { formatUnits, isHex, type Hex } from "viem";
+import { formatUnits, isHex, type Address, type Hex } from "viem";
 import express from "express";
 import path from "node:path";
 import fs from "node:fs";
@@ -15,7 +15,7 @@ import { loadRound, roundGuard, roundPublic } from "./roundService.js";
 import { linkHandler, nonceHandler, sessionHandler, statusHandler } from "./verify.js";
 import { isTestDrive, pickFeatured } from "./featured.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
-import { failedBuyCalls, getBill, paidBuyCalls } from "./db.js";
+import { failedBuyCalls, getBill, paidBuyCalls, selfAgentPayments } from "./db.js";
 import { buyEnabled, buyPausedUntil } from "./buy.js";
 import { maskNumber } from "./bills.js";
 import { PROVIDERS } from "./abapay.js";
@@ -144,6 +144,29 @@ app.get("/api/drives", async (_req, res) => {
 });
 
 // Every service Earmark has bought through buy, with the settlement on chain, so anyone can check them.
+// x402 drive payments whose request was signed by a Self agent and verified on Celo before settling.
+app.get("/api/self-payments", async (_req, res) => {
+  try {
+    const rows = await selfAgentPayments();
+    res.json(
+      rows.map((r) => {
+        const t = tokenByAddress(r.token as Address);
+        return {
+          drive: driveCode(r.drive_id),
+          selfAgentId: r.self_agent_id,
+          payer: r.payer,
+          amount: t ? formatUnits(BigInt(r.amount), t.decimals) : r.amount,
+          token: t?.symbol ?? r.token,
+          forwardedTx: r.forwarded_tx,
+          at: new Date(r.created_at * 1000).toISOString(),
+        };
+      }),
+    );
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
 app.get("/api/buy", async (_req, res) => {
   try {
     // Only what settled on chain counts as bought; refusals are listed apart so they cannot read as spend.

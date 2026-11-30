@@ -10,6 +10,7 @@ import { startBillSweeper } from "./billService.js";
 import { startDirectScanner } from "./directService.js";
 import { migrate } from "./db.js";
 import { startAutopay } from "./autopay.js";
+import { startSelfTopup } from "./selfTopup.js";
 import { OPEN_BUSINESS_TAG } from "./round.js";
 import { startRoundScheduler } from "./roundService.js";
 
@@ -32,6 +33,7 @@ if (env.EARMARK_ADDRESS) {
   void resumeCorridor();
   startBillSweeper();
   startAutopay();
+  startSelfTopup();
 } else {
   console.log("EARMARK_ADDRESS not set; chain watcher and x402 forwarding disabled");
 }

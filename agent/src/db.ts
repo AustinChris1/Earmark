@@ -159,6 +159,7 @@ const COLUMNS = [
   // Who signed an x402 payment, and the authorisation nonce that proves it settled on chain.
   `ALTER TABLE x402_intents ADD COLUMN payer TEXT`,
   `ALTER TABLE x402_intents ADD COLUMN nonce TEXT`,
+  `ALTER TABLE x402_intents ADD COLUMN self_agent_id INTEGER`,
 ];
 
 export async function migrate() {
@@ -225,6 +226,8 @@ export type X402Intent = {
   payer: string | null;
   /** The EIP-3009 authorisation nonce; once the token marks it used, the money has arrived. */
   nonce: string | null;
+  /** The Self Agent ID that signed the request, when one did and it verified. */
+  self_agent_id?: number | null;
   created_at: number;
 };
 
@@ -456,9 +459,14 @@ export async function markNudged(driveId: number, tgId: string, seq: number, ts:
 
 export async function addIntent(i: Omit<X402Intent, "forwarded_tx" | "created_at">) {
   await run(
-    `INSERT OR IGNORE INTO x402_intents (id, drive_id, token, amount, payer_name, payer, nonce, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [i.id, i.drive_id, i.token, i.amount, i.payer_name, i.payer, i.nonce, now()],
+    `INSERT OR IGNORE INTO x402_intents (id, drive_id, token, amount, payer_name, payer, nonce, self_agent_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [i.id, i.drive_id, i.token, i.amount, i.payer_name, i.payer, i.nonce, i.self_agent_id ?? null, now()],
   );
+}
+
+/** x402 drive payments made by a verified Self agent, newest first. */
+export function selfAgentPayments(limit = 50) {
+  return all<X402Intent>(`SELECT * FROM x402_intents WHERE self_agent_id IS NOT NULL ORDER BY created_at DESC LIMIT ?`, [limit]);
 }
 
 /** How many x402 payments were recorded for a drive, forwarded or not. */

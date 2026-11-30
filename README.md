@@ -71,6 +71,8 @@ Built from 20 November 2026.
 
 **An Altana session** lets a member fund the round without signing each time, inside a daily cap, until it expires. The live session allows 5 USD₮ and 5 USDC a day until 31 December 2026: granted in [0xf126f575…](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4), and it pulled 1 USD₮ in [0x27889acc…](https://celoscan.io/tx/0x27889acca8f40b51b57aefd085dfe5d26bbd4cff69efba5aa123bd285f73602d).
 
+**A daily top-up, run by the owner's own agents.** Each day the owner's Altana session sends the day's USD₮ to the owner's Self agent, inside the session's cap. The Self agent pays a ₦200 airtime bill drive over x402 and signs the request with its Self Agent ID. The drive checks that signature on Celo before it settles, and Earmark then pays AbaPay. Any x402 drive payment may be signed this way: a valid signature is recorded as that Self agent's, a bad one is refused, and unsigned payments pass as before. Verified payments are listed at [`/api/self-payments`](https://earmark.chat/api/self-payments). The top-up is the owner's own spending, a real airtime purchase each day, and runs until 7 December 2026.
+
 **Agent Vault** holds the logins `/signin` uses. The password stays in the vault, Earmark never sees it, and it never fills a card. Only the owner can run it.
 
 ## Docs

@@ -30,7 +30,8 @@ async function loadStored(): Promise<string> {
   return readFile(sessionPath(), "utf8");
 }
 
-export async function fundFromSession(amount: bigint): Promise<{ tx: Hex; from: Address }> {
+/** Sends `amount` USD₮ from the session to `to`: the agent by default, or the owner's Self agent. */
+export async function fundFromSession(amount: bigint, to: Address = account.address): Promise<{ tx: Hex; from: Address }> {
   if (env.ATTRIBUTION_TAG !== OPEN_BUSINESS_TAG) {
     throw new Error("Session funding only sends with the Agents Open for Business tag.");
   }
@@ -52,7 +53,7 @@ export async function fundFromSession(amount: bigint): Promise<{ tx: Hex; from: 
   const data = encodeFunctionData({
     abi: parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]),
     functionName: "transfer",
-    args: [account.address, amount],
+    args: [to, amount],
   });
   const result = await client.execute({
     session,

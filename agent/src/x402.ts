@@ -9,6 +9,7 @@ import { env, tokenByAddress, tokenBySymbol, X402_FACILITATOR, X402_NETWORK } fr
 import { account, contributeFromAgent, pastDeadline, publicClient, readDrive } from "./chain.js";
 import { addIntent, getIntent, markForwarded, pendingIntents } from "./db.js";
 import { parseDriveRef } from "./driveCode.js";
+import { SELF_AGENT_LOCAL } from "./agentGate.js";
 import { parseSeatAmount } from "./round.js";
 import { addRoundSeat, loadRound, seatPrice } from "./roundService.js";
 
@@ -131,14 +132,15 @@ export const x402Handler: RequestHandler = async (req: Request, res: Response) =
   try {
     const raw = req.query.amt;
     const { id, drive, token, amount } = await quote(req.path, typeof raw === "string" ? raw : undefined);
-    const name = typeof req.query.name === "string" && req.query.name ? req.query.name.slice(0, 40) : "diaspora";
+    const selfAgentId = typeof res.locals[SELF_AGENT_LOCAL] === "number" ? (res.locals[SELF_AGENT_LOCAL] as number) : null;
+    const name = payerLabel(typeof req.query.name === "string" ? req.query.name : "", selfAgentId);
     // ?u=<telegram id> credits the payment to that member, so it ticks their instalments like a
     // payment from the pay page does. Paying someone's share for them is allowed; that is a gift.
     const tg = typeof req.query.u === "string" && /^\d{1,20}$/.test(req.query.u) ? req.query.u : "";
     const payerName = tg ? `tg:${tg}:${name}` : name;
     const intentId = randomUUID();
     const { payer, nonce } = signedBy(req.header("payment-signature") ?? req.header("x-payment"));
-    await addIntent({ id: intentId, drive_id: id, token: drive.token, amount: amount.toString(), payer_name: payerName, payer, nonce });
+    await addIntent({ id: intentId, drive_id: id, token: drive.token, amount: amount.toString(), payer_name: payerName, payer, nonce, self_agent_id: selfAgentId });
     const forwarded = await forwardIntent(intentId).catch(() => null);
     res.json({
       ok: true,
@@ -147,6 +149,7 @@ export const x402Handler: RequestHandler = async (req: Request, res: Response) =
       destination: drive.destination,
       amount: formatUnits(amount, token.decimals),
       token: token.symbol,
+      selfAgentId,
       forwardedTx: forwarded,
       note: forwarded
         ? "Forwarded to the locked destination."
@@ -182,6 +185,17 @@ export const roundHandler: RequestHandler = async (req, res) => {
     res.status(400).json({ error: (e as Error).message });
   }
 };
+
+/**
+ * The name a drive payment is shown under. A verified Self agent is named by its ID; any other
+ * payer cannot take a name that claims to be one.
+ */
+export function payerLabel(raw: string, selfAgentId: number | null): string {
+  if (selfAgentId) return `Self agent ${selfAgentId}`;
+  const name = raw.trim().slice(0, 40);
+  if (!name) return "diaspora";
+  return /self\s*agent/i.test(name) ? "agent" : name;
+}
 
 /** The contribution memo: a Telegram-linked payment keeps the `tg:` form the instalments read. */
 export function memoFor(payerName: string): string {

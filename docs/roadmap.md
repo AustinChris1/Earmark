@@ -11,7 +11,8 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - An agent can pay a share over x402 with one command, and Earmark pays per call for its own model and a backup node through buy.
 - Telegram, the website with any Celo wallet, or another agent. ERC-8004 identity, agent 9806.
 - A thrift round: one locked address, one date, paid in the recipient's coin and sent only there.
-- Self Agent ID on that round's seat. An agent with none is turned away. Drive payments are not gated.
+- Self Agent ID on that round's seat. An agent with none is turned away. A drive payment may be signed too: a valid signature is recorded as that agent's, a bad one is refused.
+- A daily top-up: the owner's Altana session funds the owner's Self agent, which pays a bill drive over x402.
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault sign-in from `/signin`. No card, and the password stays in the vault.
 
