@@ -12,6 +12,7 @@ import {
   Lightbulb,
   ListTree,
   Map,
+  Scale,
   Shield,
   Sparkles,
   Workflow,
@@ -29,6 +30,7 @@ import architecture from "../../../docs/architecture.md?raw";
 import faq from "../../../docs/faq.md?raw";
 import roadmap from "../../../docs/roadmap.md?raw";
 import privacy from "../../../docs/privacy.md?raw";
+import terms from "../../../docs/terms.md?raw";
 
 type Page = { slug: string; title: string; blurb: string; icon: LucideIcon; cover?: string; body: string };
 
@@ -40,7 +42,8 @@ const PAGES: Page[] = [
   { slug: "architecture", title: "Architecture", blurb: "The contract, the agent, and how held money is kept safe.", icon: Cpu, cover: "/images/meter.webp", body: architecture },
   { slug: "faq", title: "FAQ", blurb: "What people ask before they send money.", icon: HelpCircle, cover: "/images/house-chat.webp", body: faq },
   { slug: "roadmap", title: "Roadmap", blurb: "What is built, what Earmark depends on, and what is next.", icon: Map, cover: "/images/school.webp", body: roadmap },
-  { slug: "privacy", title: "Privacy and terms", blurb: "What Earmark keeps, and what is public on the chain.", icon: Shield, body: privacy },
+  { slug: "privacy", title: "Privacy", blurb: "What Earmark keeps, and what is public on the chain.", icon: Shield, body: privacy },
+  { slug: "terms", title: "Terms", blurb: "When Earmark holds money, what it costs, and where to get help.", icon: Scale, body: terms },
 ];
 
 // Heading text arrives HTML-escaped ("don&#39;t"); the outline shows it as written.

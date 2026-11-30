@@ -82,7 +82,8 @@ Built from 20 November 2026.
 - [Architecture](docs/architecture.md)
 - [FAQ](docs/faq.md)
 - [Roadmap](docs/roadmap.md)
-- [Privacy and terms](docs/privacy.md)
+- [Privacy](docs/privacy.md)
+- [Terms](docs/terms.md)
 
 ## For builders
 

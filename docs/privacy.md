@@ -1,4 +1,4 @@
-# Privacy and terms
+# Privacy
 
 Plain words, matching what the code does. Last updated 28 November 2026.
 
@@ -42,14 +42,9 @@ Leaving a group removes you from that group's list. Payment records stay, becaus
 | buy (usebuy.ai) and Cencori, an AI gateway | The sentence you typed | Only when you describe a new drive in a sentence |
 | Render, Turso, Chainstack | Hosting, the database, chain reads | Always, as infrastructure |
 
-## Terms, in brief
+## Terms
 
-- **Earmark is experimental software,** built for Celo hackathons and offered as is, with no warranty. It is not a bank, a money transmitter or a custodian of wallet drives.
-- **Check the destination before you pay.** A wallet drive pays the address shown, and nobody can reverse it.
-- **Bill drives depend on AbaPay.** Earmark returns unused money and refunds bills that cannot be paid, but a refund can only follow once AbaPay's own refund arrives.
-- **Prices move.** A swap uses the price at the moment it runs, within the maximum you agreed to; past that, your money comes back instead.
-- **Earmark charges no fee.** You pay Celo gas, AbaPay's price for the bill, and Textile's swap fee of 0.01%.
-- **Use it lawfully.** Do not use Earmark to collect money under false pretences.
+When Earmark holds money, what it costs, and where to get help are in the [terms of use](./terms.md).
 
 ## Questions or a removal request
 

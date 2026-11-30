@@ -46,7 +46,8 @@ To earmark money is to set it aside for one purpose. The word comes from farming
 - [Architecture](./architecture.md): for anyone reading the code
 - [FAQ](./faq.md): what people ask before they pay
 - [Roadmap](./roadmap.md): what is built, what it depends on, and what is next
-- [Privacy and terms](./privacy.md): what Earmark keeps, and what is public
+- [Privacy](./privacy.md): what Earmark keeps, and what is public
+- [Terms](./terms.md): when Earmark holds money, what it costs, and where to get help
 
 ## What is live
 
