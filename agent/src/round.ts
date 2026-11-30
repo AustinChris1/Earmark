@@ -1,9 +1,10 @@
 import { formatUnits, getAddress, isAddress, parseUnits, type Address, type Hex } from "viem";
-import { TEXTILE_MIN_BUY } from "./corridor.js";
+import { tokenBySymbol } from "./config.js";
+import { routeFor, TEXTILE_MIN_BUY } from "./corridor.js";
 
 /**
- * One thrift round: on a set date, tracked USD₮ is swapped to cNGN and that cNGN is sent to the
- * address locked when the round opened. Nothing else in the agent wallet is eligible. A restart
+ * One thrift round: on a set date, tracked USD₮ is swapped to the round's coin and sent to the
+ * address locked when the round opened. A USD₮ round needs no swap. Nothing else in the agent wallet is eligible. A restart
  * after the swap only retries the payout.
  */
 
@@ -41,6 +42,22 @@ export function isTeamRecipient(addr: string, extra: readonly Address[] = []): b
   return extra.some((a) => a.toLowerCase() === k);
 }
 
+/** USD₮ plus every coin Textile quotes directly for USD₮, so a payout is one swap at most. */
+export const ROUND_COINS = ["USDT", "USAT", "USDC", "cNGN", "wARS", "wBRL", "wCOP", "IDRX"].filter(
+  (c) => c === "USDT" || routeFor(tokenBySymbol("USDT"), tokenBySymbol(c)) === "direct",
+);
+
+/** The coin a person would recognise: USD₮ and USA₮ rather than their tickers. */
+export function coinLabel(symbol: string): string {
+  return symbol === "USDT" ? "USD₮" : symbol === "USAT" ? "USA₮" : symbol;
+}
+
+/** Finds a payout coin from what someone typed, in any case, with or without the ₮. */
+export function roundCoin(typed: string): string | null {
+  const t = typed.replace(/₮/g, "T").toLowerCase();
+  return ROUND_COINS.find((c) => c.toLowerCase() === t) ?? null;
+}
+
 export type RoundPhase = "new" | "funded" | "swapping" | "swapped" | "paid";
 
 export type Seat = { nonce: Hex; payer: Address; amount: bigint };
@@ -51,8 +68,10 @@ export type RoundState = {
   phase: RoundPhase;
   stopped?: boolean;
   recipient: Address;
-  /** Exact cNGN the round buys, in atomic units (6 decimals). */
-  cngn: bigint;
+  /** The coin the recipient receives. Rounds opened before this field paid cNGN. */
+  coin: string;
+  /** Exact amount of `coin` the recipient receives, in its atomic units. */
+  amount: bigint;
   due: string;
   label: string;
   chatId: string;
@@ -77,10 +96,12 @@ export type RoundDeps = {
   team: Address[];
   hourUtc: number;
   balanceOf: () => Promise<bigint>;
-  quoteExactOut: (cngn: bigint) => Promise<{ takerPays: bigint }>;
-  swapExactOut: (cngn: bigint, onSent: (hash: Hex) => Promise<void>) => Promise<{ swapHash: Hex; received: bigint }>;
+  /** The round pays out in USD₮ itself, so there is nothing to swap. */
+  direct: boolean;
+  quoteExactOut: (amount: bigint) => Promise<{ takerPays: bigint }>;
+  swapExactOut: (amount: bigint, onSent: (hash: Hex) => Promise<void>) => Promise<{ swapHash: Hex; received: bigint }>;
   readSwap: (hash: Hex) => Promise<{ ok: boolean; received: bigint }>;
-  transferCngn: (to: Address, amount: bigint, onSent: (hash: Hex) => Promise<void>) => Promise<Hex>;
+  transferPayout: (to: Address, amount: bigint, onSent: (hash: Hex) => Promise<void>) => Promise<Hex>;
   transferUsdt: (to: Address, amount: bigint, onSent: (hash: Hex) => Promise<void>) => Promise<Hex>;
   seatSettled: (seat: Seat) => Promise<boolean>;
   persist: (state: RoundState) => Promise<void>;
@@ -162,33 +183,45 @@ export function refundShares(
 export type ParsedRound =
   | { kind: "status" }
   | { kind: "stop" }
-  | { kind: "open"; recipient: Address; cngn: bigint; due: string; label: string }
+  | { kind: "open"; recipient: Address; amount: bigint; coin: string; due: string; label: string }
   | { kind: "error"; error: string };
+
+const USAGE = "Send /round <address> <amount> <coin> <YYYY-MM-DD> [label], for example /round 0x… 100 USDT 2026-12-15 Maya.";
 
 export function parseRound(raw: string): ParsedRound {
   const text = raw.trim();
   if (!text) return { kind: "status" };
   if (/^stop$/i.test(text)) return { kind: "stop" };
-  const [recipient, amountStr, due, ...labelParts] = text.split(/\s+/);
-  if (!recipient || !amountStr || !due) {
-    return { kind: "error", error: "Send /round <address> <cNGN> <YYYY-MM-DD> [label]." };
-  }
+  const parts = text.split(/\s+/);
+  const [recipient, amountStr] = parts;
+  // The coin is optional: "/round 0x… 1500 2026-12-01" is the original naira form.
+  const coinGiven = parts[2] !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(parts[2]);
+  const coinTyped = coinGiven ? parts[2] : "cNGN";
+  const due = coinGiven ? parts[3] : parts[2];
+  const labelParts = parts.slice(coinGiven ? 4 : 3);
+  if (!recipient || !amountStr || !due) return { kind: "error", error: USAGE };
   if (!isAddress(recipient, { strict: false })) return { kind: "error", error: "That is not a wallet address." };
+  const coin = roundCoin(coinTyped);
+  if (!coin) {
+    return { kind: "error", error: `A round can pay out in ${ROUND_COINS.map(coinLabel).join(", ")}.` };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !realDate(due)) {
     return { kind: "error", error: "The date must be YYYY-MM-DD." };
   }
-  let cngn: bigint;
+  const token = tokenBySymbol(coin)!;
+  let amount: bigint;
   try {
-    if (!/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new Error("bad");
-    cngn = parseUnits(amountStr, 6);
+    if (!/^\d+(\.\d+)?$/.test(amountStr)) throw new Error("bad");
+    amount = parseUnits(amountStr, token.decimals);
   } catch {
-    return { kind: "error", error: "The amount must be a number of cNGN, for example 1500." };
+    return { kind: "error", error: `The amount must be a number of ${coinLabel(coin)}, for example 100.` };
   }
-  if (cngn < TEXTILE_MIN_BUY) {
-    return { kind: "error", error: "Textile will not swap less than 1 cNGN." };
+  if (amount <= 0n) return { kind: "error", error: "The amount must be more than zero." };
+  if (coin !== "USDT" && amount < TEXTILE_MIN_BUY) {
+    return { kind: "error", error: `Textile will not swap that little ${coinLabel(coin)}.` };
   }
   const label = (labelParts.join(" ").trim() || "Thrift round").slice(0, 80);
-  return { kind: "open", recipient: getAddress(recipient), cngn, due, label };
+  return { kind: "open", recipient: getAddress(recipient), amount, coin, due, label };
 }
 
 function realDate(due: string): boolean {
@@ -221,13 +254,13 @@ async function finish(state: RoundState, deps: RoundDeps): Promise<RoundOutcome>
   if (received <= 0n) {
     return {
       status: "refused",
-      reason: "The swap delivered no cNGN. The round will not swap again.",
+      reason: `The swap delivered no ${coinLabel(state.coin)}. The round will not swap again.`,
       state,
     };
   }
   if (state.spend === undefined) {
     if (!state.payoutTx) {
-      await deps.transferCngn(state.recipient, received, async (hash) => {
+      await deps.transferPayout(state.recipient, received, async (hash) => {
         state.payoutTx = hash;
         await deps.persist(state);
       });
@@ -239,7 +272,7 @@ async function finish(state: RoundState, deps: RoundDeps): Promise<RoundOutcome>
     };
   }
   if (!state.payoutTx) {
-    await deps.transferCngn(state.recipient, received, async (hash) => {
+    await deps.transferPayout(state.recipient, received, async (hash) => {
       state.payoutTx = hash;
       await deps.persist(state);
     });
@@ -260,10 +293,10 @@ async function finish(state: RoundState, deps: RoundDeps): Promise<RoundOutcome>
   }
   state.phase = "paid";
   await deps.persist(state);
-  const human = formatUnits(received, 6);
+  const human = formatUnits(received, tokenBySymbol(state.coin)?.decimals ?? 6);
   return {
     status: "paid",
-    reason: `${human} cNGN went to the locked address.`,
+    reason: `${human} ${coinLabel(state.coin)} went to the locked address.`,
     payoutTx: state.payoutTx,
     received,
     state,
@@ -289,7 +322,7 @@ export async function settleRound(input: RoundState, deps: RoundDeps, now = new 
   if (!isAddress(state.recipient, { strict: false }) || isTeamRecipient(state.recipient, deps.team)) {
     return out("refused", "That address is on the team. The round pays someone outside it.");
   }
-  if (state.cngn < TEXTILE_MIN_BUY) return out("refused", "Textile will not swap less than 1 cNGN.");
+  if (!deps.direct && state.amount < TEXTILE_MIN_BUY) return out("refused", `Textile will not swap that little ${coinLabel(state.coin)}.`);
   if (state.pullPending && !state.sessionTx) {
     return out("refused", "A session pull started and was not confirmed. Stop the round rather than pull twice.");
   }
@@ -314,7 +347,8 @@ export async function settleRound(input: RoundState, deps: RoundDeps, now = new 
 
   const sources = await confirmedSources(state, deps);
   const have = sources.reduce((sum, s) => sum + s.amount, 0n);
-  const quote = await deps.quoteExactOut(state.cngn);
+  // A USD₮ round pays what it tracked one for one; anything else is priced by Textile.
+  const quote = deps.direct ? { takerPays: state.amount } : await deps.quoteExactOut(state.amount);
   if (have < quote.takerPays) {
     return out("short", "Tracked funds do not cover the quote, so nothing was swapped.", {
       have,
@@ -330,7 +364,15 @@ export async function settleRound(input: RoundState, deps: RoundDeps, now = new 
   state.spend = quote.takerPays;
   await deps.persist(state);
 
-  const swapped = await deps.swapExactOut(state.cngn, async (hash) => {
+  if (deps.direct) {
+    // Nothing to swap: the USD₮ the round tracked is what the recipient receives.
+    state.phase = "swapped";
+    state.received = state.amount;
+    await deps.persist(state);
+    return finish(state, deps);
+  }
+
+  const swapped = await deps.swapExactOut(state.amount, async (hash) => {
     state.phase = "swapping";
     state.swapTx = hash;
     await deps.persist(state);
@@ -349,7 +391,10 @@ type StoredRound = {
   phase: RoundPhase;
   stopped?: boolean;
   recipient: Address;
-  cngn: string;
+  coin?: string;
+  amount?: string;
+  /** Rounds stored before the coin existed. */
+  cngn?: string;
   due: string;
   label: string;
   chatId: string;
@@ -373,7 +418,8 @@ export function encodeRound(state: RoundState): string {
     phase: state.phase,
     stopped: state.stopped || undefined,
     recipient: state.recipient,
-    cngn: state.cngn.toString(),
+    coin: state.coin,
+    amount: state.amount.toString(),
     due: state.due,
     label: state.label,
     chatId: state.chatId,
@@ -395,7 +441,10 @@ export function encodeRound(state: RoundState): string {
 export function decodeRound(raw: string): RoundState | null {
   try {
     const v = JSON.parse(raw) as StoredRound;
-    if (!v || !PHASES.has(v.phase) || !isAddress(v.recipient, { strict: false }) || typeof v.cngn !== "string") return null;
+    const amount = v.amount ?? v.cngn;
+    const coin = v.coin ?? "cNGN";
+    if (!v || !PHASES.has(v.phase) || !isAddress(v.recipient, { strict: false }) || typeof amount !== "string") return null;
+    if (!tokenBySymbol(coin)) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.due)) return null;
     const seats: Seat[] = [];
     for (const s of v.seats ?? []) {
@@ -410,7 +459,8 @@ export function decodeRound(raw: string): RoundState | null {
       phase: v.phase,
       stopped: v.stopped,
       recipient: getAddress(v.recipient),
-      cngn: BigInt(v.cngn),
+      coin,
+      amount: BigInt(amount),
       due: v.due,
       label: typeof v.label === "string" ? v.label : "Thrift round",
       chatId: String(v.chatId ?? ""),

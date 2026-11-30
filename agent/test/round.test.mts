@@ -9,6 +9,7 @@ import {
   KNOWN_TEAM,
   parseRound,
   parseSeatAmount,
+  ROUND_COINS,
   recordSeat,
   refundShares,
   settleRound,
@@ -29,7 +30,8 @@ function blank(over: Partial<RoundState> = {}): RoundState {
   return {
     phase: "new",
     recipient: OUT,
-    cngn: 5_000_000n,
+    coin: "cNGN",
+    amount: 5_000_000n,
     due: DUE,
     label: "Thrift round",
     chatId: "1",
@@ -45,6 +47,7 @@ function deps(over: Partial<RoundDeps> = {}): { deps: RoundDeps; swaps: number; 
   const usdtTo: Address[] = [];
   const d: RoundDeps = {
     tagOk: true,
+    direct: false,
     team: [],
     hourUtc: 0,
     balanceOf: async () => 100_000_000n,
@@ -55,7 +58,7 @@ function deps(over: Partial<RoundDeps> = {}): { deps: RoundDeps; swaps: number; 
       return { swapHash: tx(7), received: 5_000_000n };
     },
     readSwap: async () => ({ ok: true, received: 5_000_000n }),
-    transferCngn: async (to, _amount, onSent) => {
+    transferPayout: async (to, _amount, onSent) => {
       cngnTo.push(to);
       await onSent(tx(3));
       return tx(3);
@@ -83,7 +86,7 @@ test("a team wallet is refused and nothing is swapped", async () => {
 
 test("a round under 1 cNGN is refused", async () => {
   const { deps: d, swaps } = deps();
-  const r = await settleRound(blank({ cngn: 1n }), d, NOW);
+  const r = await settleRound(blank({ amount: 1n }), d, NOW);
   assert.equal(r.status, "refused");
   assert.equal(swaps, 0);
 });
@@ -199,7 +202,8 @@ test("the same seat nonce is recorded once and a huge seat is refused", () => {
 test("a round survives a round trip through storage", () => {
   const state = blank({ sessionPull: 2n, sessionTx: tx(2), sessionFrom: SESSION, seats: [{ nonce, payer: PAYER, amount: 5n }] });
   const back = decodeRound(encodeRound(state));
-  assert.equal(back?.cngn, state.cngn);
+  assert.equal(back?.amount, state.amount);
+  assert.equal(back?.coin, "cNGN");
   assert.equal(back?.seats[0].amount, 5n);
   assert.equal(back?.sessionFrom?.toLowerCase(), SESSION.toLowerCase());
   assert.equal(decodeRound("nope"), null);
@@ -209,7 +213,8 @@ test("parseRound accepts an open command and rejects a short amount", () => {
   const open = parseRound(`${OUT} 1500 2026-12-01 rent`);
   assert.equal(open.kind, "open");
   if (open.kind === "open") {
-    assert.equal(open.cngn, 1_500_000_000n);
+    assert.equal(open.amount, 1_500_000_000n);
+    assert.equal(open.coin, "cNGN", "no coin keeps the original naira form");
     assert.equal(open.label, "rent");
   }
   assert.equal(parseRound("").kind, "status");
@@ -248,4 +253,43 @@ test("a drive payment is not asked for a Self Agent ID", async () => {
     continued = true;
   });
   assert.equal(continued, true);
+});
+
+// 30 Nov: a round paid out only in naira, so a recipient in Toronto would have received cNGN.
+test("a round can pay out in the recipient's own coin", () => {
+  const usd = parseRound(`${OUT} 100 USD₮ 2026-12-15 Maya`);
+  assert.equal(usd.kind, "open");
+  if (usd.kind === "open") {
+    assert.equal(usd.coin, "USDT");
+    assert.equal(usd.amount, 100_000_000n);
+    assert.equal(usd.label, "Maya");
+  }
+  const pesos = parseRound(`${OUT} 150000 wars 2026-12-15`);
+  assert.equal(pesos.kind === "open" && pesos.coin, "wARS");
+  assert.equal(pesos.kind === "open" && pesos.amount, 150_000n * 10n ** 18n, "wARS has 18 decimals");
+  assert.equal(parseRound(`${OUT} 10 USAT 2026-12-15`).kind, "open");
+  const unknown = parseRound(`${OUT} 10 KESm 2026-12-15`);
+  assert.equal(unknown.kind, "error");
+  assert.ok(ROUND_COINS.includes("USDT") && ROUND_COINS.includes("cNGN") && ROUND_COINS.includes("wBRL"));
+});
+
+test("a USD₮ round pays the tracked dollars without a swap", async () => {
+  const bag = deps({ direct: true });
+  const r = await settleRound(
+    blank({ coin: "USDT", amount: 2_000_000n, seats: [{ nonce, payer: PAYER, amount: 3_000_000n }] }),
+    bag.deps,
+    NOW,
+  );
+  assert.equal(r.status, "paid");
+  assert.equal(bag.swaps, 0, "nothing is swapped");
+  assert.equal(r.state.received, 2_000_000n);
+  assert.equal(bag.cngnTo[0]?.toLowerCase(), OUT.toLowerCase(), "the payout went to the locked address");
+  assert.equal(bag.usdtTo[0]?.toLowerCase(), PAYER.toLowerCase(), "the unused dollar went back");
+});
+
+test("a round stored before coins existed still reads as cNGN", () => {
+  const legacy = JSON.stringify({ phase: "new", recipient: OUT, cngn: "1438000000", due: DUE, label: "Thrift round", chatId: "1", openerTg: "2", seats: [] });
+  const back = decodeRound(legacy);
+  assert.equal(back?.coin, "cNGN");
+  assert.equal(back?.amount, 1_438_000_000n);
 });

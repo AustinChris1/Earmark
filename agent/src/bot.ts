@@ -923,7 +923,8 @@ function registerHandlers(b: Bot) {
     }
     const opened = await openRound({
       recipient: parsed.recipient,
-      cngn: parsed.cngn,
+      amount: parsed.amount,
+      coin: parsed.coin,
       due: parsed.due,
       label: parsed.label,
       chatId: chatId(ctx),
@@ -1296,7 +1297,7 @@ export function startBot(): Bot | null {
         { command: "menu", description: "Show the button menu" },
         { command: "verify", description: "Prove you are a real person, once" },
         { command: "close", description: "Close the drive, or /close <code>" },
-        { command: "round", description: "Pay one person in cNGN on a set date" },
+        { command: "round", description: "Pay one person on a set date, in their coin" },
         { command: "help", description: "What Earmark does" },
       ];
       await bot!.api.setMyCommands(commands).catch(() => {});

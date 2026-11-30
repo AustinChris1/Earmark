@@ -32,7 +32,7 @@ Any Celo wallet with a browser or a connect button: MetaMask, Rabby, Valora and 
 
 ## Can a group pay on a date?
 
-Yes. `/round` locks an address and a date. On that date, USD₮ the round tracked is swapped to cNGN and sent only to that address. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round, inside a daily cap, until the session expires. The rest of the agent wallet is not used.
+Yes. `/round` locks an address and a date. On that date, USD₮ the round tracked is paid only to that address, in the coin the round names: USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP or IDRX. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round, inside a daily cap, until the session expires. The rest of the agent wallet is not used.
 
 ## Can Earmark sign in on a website for me?
 

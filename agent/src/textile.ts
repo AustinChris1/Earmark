@@ -73,6 +73,8 @@ async function call<T>(path: string, init: RequestInit & { timeoutMs?: number; c
 /** An indicative price from published levels. Anonymous, reserves nothing. */
 export async function preview(sellToken: Address, buyToken: Address, size: QuoteSize): Promise<Preview> {
   const d = await call<{
+    status?: string;
+    reason?: string;
     sellAmount: string;
     buyAmount: string;
     feeAmount: string;
@@ -82,6 +84,10 @@ export async function preview(sellToken: Address, buyToken: Address, size: Quote
     method: "POST",
     body: JSON.stringify({ chainId: CELO_CHAIN_ID, sellToken, buyToken, ...sizeBody(size) }),
   });
+  // A pair with too little depth answers no_quote and no amounts, rather than an error.
+  if (d.status === "no_quote" || d.takerPays === undefined) {
+    throw new TextileError("Textile has no price for that swap right now. Try a smaller amount or another coin.", d.reason ?? "no_quote");
+  }
   return {
     sellAmount: BigInt(d.sellAmount),
     buyAmount: BigInt(d.buyAmount),

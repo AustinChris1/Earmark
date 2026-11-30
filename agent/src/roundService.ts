@@ -8,6 +8,7 @@ import { withHeadroom } from "./corridor.js";
 import { getMeta, setMeta } from "./db.js";
 import { escape } from "./format.js";
 import {
+  coinLabel,
   decodeRound,
   encodeRound,
   isTeamRecipient,
@@ -23,7 +24,7 @@ import {
   type RoundState,
   type Seat,
 } from "./round.js";
-import { deliveredTo, execute, preview, requestFirm } from "./textile.js";
+import { deliveredTo, execute, minSell, preview, requestFirm } from "./textile.js";
 
 /**
  * Stores one thrift round and settles it on its date. The swap runs on the agent wallet.
@@ -36,7 +37,11 @@ const TICK_MS = 10 * 60 * 1000;
 const EIP3009_ABI = parseAbi(["function authorizationState(address authorizer, bytes32 nonce) view returns (bool)"]);
 
 const usdt = () => tokenBySymbol("USDT")!;
-const cngn = () => tokenBySymbol("cNGN")!;
+/** The coin a round pays out in. */
+const payoutToken = (state: Pick<RoundState, "coin">) => tokenBySymbol(state.coin)!;
+const isDirect = (state: Pick<RoundState, "coin">) => state.coin === "USDT";
+const human = (state: Pick<RoundState, "coin" | "amount">) =>
+  `${formatUnits(state.amount, payoutToken(state).decimals)} ${coinLabel(state.coin)}`;
 
 function hourUtc(): number {
   const n = Number(process.env.ROUND_HOUR_UTC ?? 9);
@@ -65,7 +70,8 @@ export function onRoundNote(fn: Note) {
 
 export async function openRound(input: {
   recipient: Address;
-  cngn: bigint;
+  amount: bigint;
+  coin: string;
   due: string;
   label: string;
   chatId: string;
@@ -84,10 +90,24 @@ export async function openRound(input: {
   if (existing && !existing.stopped && existing.phase !== "paid") {
     return { ok: false, error: "A thrift round is already open. /round stop closes it before another one opens." };
   }
+  // Checked now rather than on the date: Textile sells no less than its minimum for each pair.
+  if (!isDirect(input)) {
+    const buy = payoutToken(input);
+    try {
+      const q = await preview(usdt().address, buy.address, { buyAmount: input.amount });
+      const min = await minSell(usdt().address, buy.address);
+      if (min !== undefined && q.takerPays < min) {
+        return { ok: false, error: `That is about ${formatUnits(q.takerPays, usdt().decimals)} USD₮; Textile swaps no less than ${formatUnits(min, usdt().decimals)}. Raise the amount.` };
+      }
+    } catch (e) {
+      return { ok: false, error: `Textile could not price ${coinLabel(input.coin)} right now: ${(e as Error).message}` };
+    }
+  }
   const state: RoundState = {
     phase: "new",
     recipient: input.recipient,
-    cngn: input.cngn,
+    coin: input.coin,
+    amount: input.amount,
     due: input.due,
     label: input.label,
     chatId: input.chatId,
@@ -95,12 +115,11 @@ export async function openRound(input: {
     seats: [],
   };
   await saveRound(state);
-  const human = formatUnits(input.cngn, cngn().decimals);
   return {
     ok: true,
     text: [
       `<b>${escape(input.label)}</b>`,
-      `On ${escape(input.due)}, ${human} cNGN goes only to <code>${input.recipient}</code>.`,
+      `On ${escape(input.due)}, ${human(state)} goes only to <code>${input.recipient}</code>.`,
       `That address is locked. A team wallet is refused.`,
       `A seat is paid at /x402/round. An Altana session can fund the same round.`,
     ].join("\n"),
@@ -121,13 +140,12 @@ export async function stopRound(): Promise<void> {
 
 export async function roundStatusText(): Promise<string> {
   const state = await loadRound();
-  if (!state) return "No thrift round is open. Send /round &lt;address&gt; &lt;cNGN&gt; &lt;YYYY-MM-DD&gt; [label].";
-  const human = formatUnits(state.cngn, cngn().decimals);
+  if (!state) return "No thrift round is open. Send /round &lt;address&gt; &lt;amount&gt; &lt;coin&gt; &lt;YYYY-MM-DD&gt; [label].";
   const tracked = formatUnits(trackedRecorded(state), usdt().decimals);
   const where = state.stopped ? "stopped" : state.phase;
   return [
     `<b>${escape(state.label)}</b> (${where})`,
-    `${human} cNGN on ${escape(state.due)}`,
+    `${human(state)} on ${escape(state.due)}`,
     `Pays only <code>${state.recipient}</code>`,
     `${state.seats.length} seat(s), ${tracked} USD₮ tracked`,
     state.sessionTx ? "An Altana session has funded it." : "No Altana session funding yet.",
@@ -151,10 +169,11 @@ export async function addRoundSeat(seat: Seat): Promise<void> {
   await saveRound(next.state);
 }
 
-function makeDeps(): RoundDeps {
+function makeDeps(state: RoundState): RoundDeps {
   const sell = usdt();
-  const buy = cngn();
+  const buy = payoutToken(state);
   return {
+    direct: isDirect(state),
     tagOk: env.ATTRIBUTION_TAG === OPEN_BUSINESS_TAG,
     team: runtimeTeam(),
     hourUtc: hourUtc(),
@@ -178,7 +197,7 @@ function makeDeps(): RoundDeps {
       if (receipt.status !== "success") return { ok: false, received: 0n };
       return { ok: true, received: deliveredTo(receipt, buy.address, account.address) };
     },
-    transferCngn: (to, amount, onSent) => refundFromAgent(buy.address, to, amount, { onSent }),
+    transferPayout: (to, amount, onSent) => refundFromAgent(buy.address, to, amount, { onSent }),
     transferUsdt: (to, amount, onSent) => refundFromAgent(sell.address, to, amount, { onSent }),
     seatSettled: async (seat) =>
       (await publicClient.readContract({
@@ -207,8 +226,8 @@ async function maybePull(state: RoundState): Promise<RoundState> {
   if (state.sessionTx || state.pullPending) return state;
   if (state.phase === "swapping" || state.phase === "swapped" || state.phase === "paid") return state;
   const sell = usdt();
-  const buy = cngn();
-  const quote = await preview(sell.address, buy.address, { buyAmount: state.cngn });
+  const buy = payoutToken(state);
+  const quote = isDirect(state) ? { takerPays: state.amount } : await preview(sell.address, buy.address, { buyAmount: state.amount });
   let settled = 0n;
   for (const seat of state.seats) {
     if (await seatSettled(seat)) settled += seat.amount;
@@ -243,7 +262,8 @@ async function notify(state: RoundState, outcome: RoundOutcome): Promise<void> {
   const link = (hash?: string) => (hash ? ` <a href="https://celoscan.io/tx/${hash}">transaction</a>` : "");
   let html: string;
   if (outcome.status === "paid") {
-    html = `✅ <b>${escape(state.label)}</b>: ${escape(outcome.reason)} Payout${link(outcome.payoutTx)}. Swap${link(state.swapTx)}. Unused USD₮ went back.`;
+    const swap = state.swapTx ? ` Swap${link(state.swapTx)}.` : "";
+    html = `✅ <b>${escape(state.label)}</b>: ${escape(outcome.reason)} Payout${link(outcome.payoutTx)}.${swap} Unused USD₮ went back.`;
   } else if (outcome.status === "short") {
     const have = formatUnits(outcome.have ?? 0n, 6);
     const need = formatUnits(outcome.need ?? 0n, 6);
@@ -265,7 +285,7 @@ export function startRoundScheduler() {
       if (!state || state.stopped || state.phase === "paid") return;
       if (!roundDue(new Date(), state.due, hourUtc()) && state.phase !== "swapping" && state.phase !== "swapped") return;
       if (env.ATTRIBUTION_TAG === OPEN_BUSINESS_TAG) state = await maybePull(state);
-      const outcome = await settleRound(state, makeDeps());
+      const outcome = await settleRound(state, makeDeps(state));
       if (outcome.status === "paid") console.log("round paid", outcome.payoutTx);
       await notify(outcome.state, outcome);
     } catch (e) {
@@ -294,7 +314,8 @@ export function roundPublic(state: RoundState | null) {
     phase: state.phase,
     stopped: !!state.stopped,
     recipient: state.recipient,
-    cngn: state.cngn.toString(),
+    coin: state.coin,
+    amount: state.amount.toString(),
     due: state.due,
     label: state.label,
     seats: state.seats.length,

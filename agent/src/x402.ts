@@ -85,7 +85,7 @@ export function x402Middleware(): RequestHandler {
     },
     // A seat on the thrift round. The handler records it. It must not be an x402 drive intent.
     "GET /x402/round": {
-      description: "Pay a seat on the open thrift round. Tracked USD₮ is swapped to cNGN for the locked address.",
+      description: "Pay a seat on the open thrift round. On its date, the round pays the locked address in the round's coin.",
       mimeType: "application/json",
       serviceName: "Earmark",
       accepts: {

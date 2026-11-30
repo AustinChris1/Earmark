@@ -65,7 +65,7 @@ Earmark pays a wallet address, not a bank account. It guarantees the money reach
 
 Built from 20 November 2026.
 
-**A thrift round** is the savings circle: the group locks this round's recipient and a date before anyone pays. `/round <address> <cNGN> <YYYY-MM-DD>` opens it. On the date, the dollars the round collected are swapped once on Textile and sent, as cNGN, only to that address. Only the owner can open one.
+**A thrift round** is the savings circle: the group locks this round's recipient and a date before anyone pays. `/round <address> <amount> <coin> <YYYY-MM-DD>` opens it, paying out in USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP or IDRX. On the date, the dollars the round collected are swapped once on Textile into that coin, or sent as they are for USD₮, only to that address. Only the owner can open one.
 
 **Self Agent ID** decides which agents may pay a seat. `GET /x402/round` is a seat of 1 USD₮, and an agent without a Self Agent ID gets `401` and no price. Human payments into drives are not gated. The seat that paid was Self Agent ID 232: funded in [0x82763799…](https://celoscan.io/tx/0x8276379951b8b583806a3b4c0f0c235a373037d80f841beb7265989038f41ff7), settled in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f).
 

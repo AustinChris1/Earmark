@@ -10,7 +10,7 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - Ripio links to buy or cash out pesos and reais in Argentina, Brazil, Mexico and Colombia.
 - An agent can pay a share over x402 with one command, and Earmark pays per call for its own model and a backup node through buy.
 - Telegram, the website with any Celo wallet, or another agent. ERC-8004 identity, agent 9806.
-- A thrift round: one locked address, one date, tracked USD₮ swapped to cNGN and sent only there.
+- A thrift round: one locked address, one date, paid in the recipient's coin and sent only there.
 - Self Agent ID on that round's seat. An agent with none is turned away. Drive payments are not gated.
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault sign-in from `/signin`. No card, and the password stays in the vault.

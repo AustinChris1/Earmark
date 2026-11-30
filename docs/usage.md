@@ -68,7 +68,7 @@ To test the swap, pay a USD₮ drive in wARS. The Ripio link on the pay page buy
 | `/plan weekly 4` | Instalments |
 | `/pay`, `/tally`, `/remind`, `/close` | Pay link, tally, nudge, close |
 | `/verify` | Prove you are a person with Self, once |
-| `/round 0xWallet 5000 2026-12-01 Rent` | A thrift round: on that date, tracked USD₮ is swapped to cNGN and sent only to that wallet. Owner only |
+| `/round 0xWallet 100 USDT 2026-12-01 Maya` | A thrift round: on that date, the round pays that wallet in the coin named (USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP, IDRX). Owner only |
 | `/round` | Status of the open round |
 | `/round stop` | Stop it. Nothing more is swapped or sent |
 | `/signin https://example.com/login` | Sign in with a login stored in Agent Vault. The password stays there |

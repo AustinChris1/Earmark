@@ -91,7 +91,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can the group pay on a date?",
-    a: "Yes. A thrift round locks an address and a date. On that date, tracked dollars become naira and only that address receives them.",
+    a: "Yes. A thrift round locks an address and a date. On that date, the pot is paid in the recipient's own coin, and only that address receives it.",
   },
 ];
 
@@ -341,7 +341,7 @@ export function Landing() {
         <section className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="font-display text-4xl tracking-[-0.02em] md:text-5xl">On a date.</h2>
           <p className="mt-3 max-w-xl text-[15px]" style={{ color: "var(--text-muted)" }}>
-            A thrift round locks an address. On the date, the dollars the group tracked become naira, and only that address receives them.
+            A thrift round locks an address. On the date, the pot is paid in the recipient's own coin, and only that address receives it.
           </p>
           <ul className="mt-8 grid gap-3 sm:grid-cols-3">
             {[

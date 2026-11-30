@@ -21,7 +21,7 @@ So an aunt in Buenos Aires can pay her share of a Lagos light bill in pesos, and
 
 ## On a date
 
-A thrift round is one payout. The group names an address and a date. On that date, USD₮ the round tracked is swapped to cNGN and sent only to that address. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round inside a daily cap. The steps and the settlements are in [How it works](./how-it-works.md).
+A thrift round is one payout. The group names an address and a date. On that date, USD₮ the round tracked is paid to that address in the round's coin, swapped on Textile when it is not USD₮. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round inside a daily cap. The steps and the settlements are in [How it works](./how-it-works.md).
 
 ## Who it is for
 

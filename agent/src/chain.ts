@@ -105,6 +105,15 @@ export async function createDriveOnchain(args: {
 const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
 
 /** Sends tokens the agent is holding for someone back to them. Gas in CELO, so the refund is exact. */
+/**
+ * Tokens whose transfer reverts when the attribution suffix is appended to the calldata. Seen on
+ * wBRL: a tagged transfer fails, so its transfers go untagged and the tag stays on the swap.
+ */
+const SUFFIX_REJECTED = new Set(["0xD76f5Faf6888e24D9F04Bf92a0c8B921FE4390e0".toLowerCase()]);
+export function rejectsSuffix(token: Address): boolean {
+  return SUFFIX_REJECTED.has(token.toLowerCase());
+}
+
 export async function refundFromAgent(
   token: Address,
   to: Address,
@@ -116,7 +125,7 @@ export async function refundFromAgent(
     abi: ERC20_TRANSFER_ABI,
     functionName: "transfer",
     args: [to, amount],
-    dataSuffix: tagSuffix,
+    dataSuffix: rejectsSuffix(token) ? undefined : tagSuffix,
   });
   // Persist the hash before waiting, so a crash cannot send the refund twice.
   if (opts.onSent) await opts.onSent(hash);

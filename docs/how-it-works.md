@@ -37,7 +37,7 @@ Say the drive collects USD₮ and you hold Argentine pesos.
 3. Earmark buys exactly the USD₮ your share needs on Textile, pays it into the drive, and **sends back the pesos it did not use**.
 4. If the market moved past your maximum, nothing is swapped and everything comes back.
 
-Where Textile has no direct route, Earmark goes through USD₮: Argentine pesos into a naira drive is wARS to USD₮ to cNGN. Colombian pesos (wCOP) swap the same way. A USA₮ drive, which is what most bills collect in, takes the same coins: USD₮ swaps straight into USA₮, and the rest go through USD₮ first. Mexican pesos, Chilean pesos, soles, shillings, euros and the Mento coins can be the coin a drive collects, and people pay that same coin, because Textile has no quote for them on Celo. The pay page opens on the coins that can pay this drive. Search finds every coin Earmark accepts. A coin that cannot pay is marked not accepted, with its country on it.
+Where Textile has no direct route, Earmark goes through USD₮: Argentine pesos into a naira drive is wARS to USD₮ to cNGN. Colombian pesos (wCOP) swap the same way. A USA₮ drive, which is what most bills collect in, takes the same coins when Textile has makers for USD₮ into USA₮: USD₮ swaps straight in, and the rest go through USD₮ first. When that pair has no depth, the pay page says there is no price, and the drive is paid in USA₮. Mexican pesos, Chilean pesos, soles, shillings, euros and the Mento coins can be the coin a drive collects, and people pay that same coin, because Textile has no quote for them on Celo. The pay page opens on the coins that can pay this drive. Search finds every coin Earmark accepts. A coin that cannot pay is marked not accepted, with its country on it.
 
 | The drive collects | It can also be paid in |
 |---|---|
@@ -61,7 +61,7 @@ A collector can split each share into instalments: daily, weekly, fortnightly or
 
 ## A thrift round
 
-A savings group can name one address and one date. `/round <address> <cNGN> <YYYY-MM-DD>` opens it; only the owner of this Earmark can. On that date, USD₮ the round has tracked is swapped on Textile to cNGN and transferred to that address. Nothing else in the agent wallet is spent.
+A savings group can name one address and one date. `/round <address> <amount> <coin> <YYYY-MM-DD>` opens it, paying out in USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP or IDRX; only the owner of this Earmark can. Without a coin it pays cNGN, as rounds first did. Textile's minimum is checked when the round opens, not on the date. On that date, USD₮ the round has tracked is swapped on Textile to that coin, or sent as it is for USD₮, and transferred to that address. Nothing else in the agent wallet is spent.
 
 Tracked means two things only: an x402 seat whose authorisation the token has confirmed, or a pull from an Altana session. A plain transfer into the agent is not part of the round. The address cannot be one of the team's own wallets. Textile's firm quote sells at least 1 USD₮, so a smaller round cannot settle. The round also refuses to send unless the attribution tag is `celo_75d27c717f3d`.
 

@@ -37,3 +37,27 @@ test("a swap simulation that only lags the approval is retried", async () => {
   assert.ok(!staleSimulation("execution reverted: quote expired"));
   assert.ok(!staleSimulation("nonce too low"));
 });
+
+// wBRL reverts when the attribution suffix rides on a transfer, so its payouts and refunds go untagged.
+test("only wBRL transfers are sent without the attribution suffix", async () => {
+  const { rejectsSuffix } = await import("../src/chain.js");
+  assert.equal(rejectsSuffix("0xD76f5Faf6888e24D9F04Bf92a0c8B921FE4390e0"), true);
+  assert.equal(rejectsSuffix("0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"), false);
+});
+
+// 30 Nov: USD₮>USA₮ ran dry and the preview answered no_quote with no amounts, which crashed as
+// "Cannot convert undefined to a BigInt" instead of saying there was no price.
+test("a preview with no quote says so instead of crashing", async () => {
+  const { preview } = await import("../src/textile.js");
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ data: { status: "no_quote", reason: "no_valid_quote", availableBuyAmount: "439644" } }), { status: 200 })) as typeof fetch;
+  try {
+    await assert.rejects(
+      preview("0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e", "0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771", { buyAmount: 1_000_000n }),
+      /no price for that swap/,
+    );
+  } finally {
+    globalThis.fetch = real;
+  }
+});
