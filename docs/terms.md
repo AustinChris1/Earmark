@@ -65,7 +65,7 @@ If one of them stops, the part of Earmark that uses it stops too. Earmark is not
 
 ## For agents paying over x402
 
-Every open drive in USDC, USD₮ or USA₮ is an x402 endpoint: `GET /x402/drive/{code}?amt={amount}`. The caller sets the amount, up to what the drive still needs. A drive that is closed or past its date refuses the request before any price is offered. A payment that has settled is final, and is forwarded into the drive.
+Every open drive in USDC, USD₮ or USA₮ is an x402 endpoint: `GET /x402/drive/{code}?amt={amount}`. The caller must set the amount: at least 0.01, and no more than the drive still needs. A request without one is refused, so the route never names a price on its own. A drive that is closed or past its date refuses the request before any price is offered. A payment that has settled is final, and is forwarded into the drive.
 
 ## No warranty
 

@@ -28,6 +28,9 @@ function driveIdFrom(path: string): number {
   return m ? parseDriveRef(m[1]) ?? 0 : 0;
 }
 
+/** One cent of a token, the smallest drive payment over x402. Exported for tests. */
+export const MIN_PAYMENT = (decimals: number) => 10n ** BigInt(Math.max(decimals - 2, 0));
+
 // Resolves what this request must pay: the drive's own token, for the amount asked for in ?amt=.
 async function quote(path: string, amt: string | undefined) {
   const id = driveIdFrom(path);
@@ -41,10 +44,12 @@ async function quote(path: string, amt: string | undefined) {
     throw new Error("This drive's token cannot settle over x402; the facilitator handles USDC, USDT and USAT.");
   }
   const remaining = drive.target > 0n ? drive.target - drive.raised : 0n;
-  const human = amt ?? (remaining > 0n ? formatUnits(remaining, token.decimals) : "");
-  if (!human) throw new Error("Pass ?amt= with the amount to pay.");
-  const amount = parseUnits(human, token.decimals);
-  if (amount <= 0n) throw new Error("Amount must be greater than zero.");
+  // No default amount: an agent quoting the bare route would read the whole balance as the price.
+  if (!amt || !/^\d+(\.\d+)?$/.test(amt.trim())) {
+    throw new Error("Pass ?amt= with the amount to pay, for example ?amt=1.50.");
+  }
+  const amount = parseUnits(amt.trim(), token.decimals);
+  if (amount < MIN_PAYMENT(token.decimals)) throw new Error(`The smallest payment is 0.01 ${token.symbol}.`);
   if (remaining > 0n && amount > remaining) {
     throw new Error(`Drive ${id} only needs ${formatUnits(remaining, token.decimals)} ${token.symbol} more.`);
   }

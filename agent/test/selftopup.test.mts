@@ -58,3 +58,10 @@ test("the round seat still turns unsigned agents away", async () => {
   assert.equal(r.passed, false);
   assert.equal(r.status, 401);
 });
+
+test("the smallest x402 drive payment is one cent of the coin", async () => {
+  const { MIN_PAYMENT } = await import("../src/x402.js");
+  assert.equal(MIN_PAYMENT(6), 10_000n);
+  assert.equal(MIN_PAYMENT(18), 10n ** 16n);
+  assert.equal(MIN_PAYMENT(2), 1n);
+});
