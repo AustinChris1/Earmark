@@ -124,6 +124,16 @@ async function untilFunded(agent: Address, target: bigint) {
   await pause(10_000);
 }
 
+/** A drive's on-chain state once it reads back with the target it was opened with. */
+async function readOpened(driveId: number, target: bigint) {
+  for (let i = 0; ; i++) {
+    const onchain = await readDrive(BigInt(driveId));
+    if (onchain.target === target && target > 0n) return onchain;
+    if (i >= 12) throw new Error(`Drive ${driveId} does not read back from the chain yet.`);
+    await pause(5_000);
+  }
+}
+
 /** How much the session must send today: what the bill costs, less what the Self agent already holds. Exported for tests. */
 export function shortfall(target: bigint, held: bigint): bigint {
   return held >= target ? 0n : target - held;
@@ -185,7 +195,9 @@ export async function payOpenDrive(driveId: number, sessionTx: string | null): P
   if (!key) throw new Error("SELF_AGENT_KEY is not set.");
   const d = await getDrive(driveId);
   if (!d) throw new Error(`Drive ${driveId} is not in the database.`);
-  const onchain = await readDrive(BigInt(driveId));
+  // Read back from the chain, waiting for a node that has seen the drive: straight after it opens, a
+  // lagging node reads it as empty, and an empty target would ask the drive for nothing.
+  const onchain = await readOpened(driveId, BigInt(d.target));
   if ((await intentCount(driveId)) > 0 || onchain.raised > 0n || onchain.closed) {
     await setMeta(OPEN_KEY, "");
     return `drive ${driveId} already paid`;
