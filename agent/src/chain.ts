@@ -229,3 +229,10 @@ export function pastDeadline(d: { deadline: bigint | number }): boolean {
 export async function readDrive(id: bigint) {
   return publicClient.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "drive", args: [id] });
 }
+
+/** The same read from Chainstack's node, bought through buy (and paid by Agent Vault first). Null when buy is off. */
+export async function readDrivePaid(id: bigint) {
+  if (!paidNode.length) return null;
+  const paid = createPublicClient({ chain, transport: paidNode[0] });
+  return paid.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "drive", args: [id] });
+}

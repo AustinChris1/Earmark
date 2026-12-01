@@ -7,7 +7,8 @@ import { PROVIDERS } from "./abapay.js";
 import { fundFromSession, sessionConfigured } from "./altana.js";
 import { dueDay } from "./autopay.js";
 import { checkBillInput, priceBill, billRow } from "./billService.js";
-import { account, createDriveOnchain, ERC20_ABI, publicClient, readDrive } from "./chain.js";
+import { vaultWallet } from "./agentVaultPay.js";
+import { account, createDriveOnchain, ERC20_ABI, publicClient, readDrive, readDrivePaid } from "./chain.js";
 import { env, tokenBySymbol } from "./config.js";
 import { getBill, getDrive, getMeta, insertBill, insertDrive, intentCount, setMeta } from "./db.js";
 import { driveCode } from "./driveCode.js";
@@ -124,8 +125,25 @@ async function untilFunded(agent: Address, target: bigint) {
   await pause(10_000);
 }
 
+/**
+ * The first read-back goes to a second node, Chainstack's, bought per call on buy and paid from the
+ * owner's Agent Vault wallet under the spending rules set there. Only when the vault is set up; any
+ * failure there falls back to the public node, so the run never depends on it.
+ */
+async function readThroughVault(driveId: number) {
+  if (!vaultWallet()) return null;
+  try {
+    return await readDrivePaid(BigInt(driveId));
+  } catch (e) {
+    console.log(`daily top-up: paid read of drive ${driveId} unavailable: ${(e as Error).message}`);
+    return null;
+  }
+}
+
 /** A drive's on-chain state once it reads back with the target it was opened with. */
 async function readOpened(driveId: number, target: bigint) {
+  const paid = await readThroughVault(driveId);
+  if (paid && paid.target === target && target > 0n) return paid;
   for (let i = 0; ; i++) {
     const onchain = await readDrive(BigInt(driveId));
     if (onchain.target === target && target > 0n) return onchain;

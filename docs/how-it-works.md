@@ -89,6 +89,8 @@ The owner can set one bill to repeat daily. Each run does three things, each sig
 2. The Self agent pays the day's USD₮ bill drive over x402. Both the request for a price and the paying request carry its Self Agent ID signature, and the drive checks it on Celo before settling.
 3. Earmark pays AbaPay for the full drive, and the airtime arrives.
 
+Before paying, the run reads the new drive back from the chain. The first read goes to Chainstack's node, bought on buy for one call and paid from the owner's Agent Vault wallet under the spending rules set there. If that read is not available, the public node is used instead.
+
 A drive payment does not need a signature. When one is sent, a valid one names the payment `Self agent <id>` and is listed at `/api/self-payments`, and an invalid one is refused before any price. An unsigned payer cannot take that name.
 
 The day is recorded before anything moves, so a restart cannot pay twice. The owner can stop it from the chat. It repeats drive #17's ₦200 bill until 7 December 2026, capped at 0.30 USD₮ a run.
