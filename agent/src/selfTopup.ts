@@ -101,12 +101,27 @@ async function payAsSelfAgent(key: Hex, url: string, max: bigint) {
   } catch {
     // no settlement header: refused before settling
   }
-  const body = (await paid.json().catch(() => null)) as { selfAgentId?: number | null } | null;
-  return { status: paid.status, tx, selfAgentId: body?.selfAgentId ?? null };
+  const text = await paid.text().catch(() => "");
+  let body: { selfAgentId?: number | null; error?: string } | null = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // not JSON
+  }
+  // A refused settlement says why in its payment-required header, not the body.
+  const why = body?.error ?? paid.headers.get("payment-required")?.slice(0, 200) ?? text.slice(0, 200);
+  return { status: paid.status, tx, selfAgentId: body?.selfAgentId ?? null, error: paid.status === 200 ? "" : why || "no reason given" };
 }
 
 async function usdtOf(a: Address): Promise<bigint> {
   return (await publicClient.readContract({ address: usdt.address, abi: ERC20_ABI, functionName: "balanceOf", args: [a] })) as bigint;
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function untilFunded(agent: Address, target: bigint) {
+  for (let i = 0; i < 12 && (await usdtOf(agent)) < target; i++) await pause(5_000);
+  await pause(10_000);
 }
 
 /** How much the session must send today: what the bill costs, less what the Self agent already holds. Exported for tests. */
@@ -138,7 +153,12 @@ export async function runSelfTopup(day: string): Promise<string> {
 
   const need = shortfall(q.target, await usdtOf(agent));
   let sessionTx: string | null = null;
-  if (need > 0n) sessionTx = (await fundFromSession(need, agent)).tx;
+  if (need > 0n) {
+    sessionTx = (await fundFromSession(need, agent)).tx;
+    // The facilitator checks the payer's balance on its own node, which can lag the transfer that
+    // just confirmed. Wait until the agent's balance reads as funded, then a little longer.
+    await untilFunded(agent, q.target);
+  }
 
   const { id, hash } = await createDriveOnchain({ token: usdt.address, destination: account.address, target: q.target, deadline: 0n, label: q.label });
   const driveId = Number(id);
@@ -174,8 +194,18 @@ export async function payOpenDrive(driveId: number, sessionTx: string | null): P
   const params = new URLSearchParams({ amt, name: "Self agent" });
   if (d.collector_tg) params.set("u", d.collector_tg);
   const url = `${env.PUBLIC_URL}/x402/drive/${driveCode(driveId)}?${params}`;
-  const r = await payAsSelfAgent(key, url, onchain.target);
-  if (r.status !== 200) throw new Error(`Drive ${driveCode(driveId)} is open but the Self agent's payment was refused (${r.status}).`);
+  // A refusal is retried a few times, each with a fresh authorisation. Only one can settle: the agent
+  // holds about one day's amount, and a payment the drive has recorded is never sent again.
+  let r = await payAsSelfAgent(key, url, onchain.target);
+  for (let attempt = 1; r.status !== 200 && attempt < 3; attempt++) {
+    console.error(`daily top-up: payment for drive ${driveId} refused (${r.status}: ${r.error}), retrying`);
+    await pause(20_000);
+    if ((await intentCount(driveId)) > 0) break;
+    r = await payAsSelfAgent(key, url, onchain.target);
+  }
+  if (r.status !== 200) {
+    throw new Error(`Drive ${driveCode(driveId)} is open but the Self agent's payment was refused (${r.status}: ${r.error}).`);
+  }
   await setMeta(OPEN_KEY, "");
 
   const bill = await getBill(driveId);
