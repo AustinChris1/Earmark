@@ -21,9 +21,20 @@ function clean() {
   }
 }
 
-// Sweep databases earlier runs left behind; one still open by a parallel test just stays put.
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+// Sweep databases earlier runs left behind. Only a dead process's: on Linux a file another test
+// process has open can be deleted, and that process's database then fails with SQLITE_READONLY.
 for (const f of readdirSync(".")) {
-  if (!f.startsWith("earmark-dbtest-")) continue;
+  const m = /^earmark-dbtest-(\d+)\.db/.exec(f);
+  if (!m || alive(Number(m[1]))) continue;
   try {
     rmSync(f, { force: true });
   } catch {
