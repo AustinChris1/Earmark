@@ -80,6 +80,13 @@ test("a payment waiting for the owner's approval falls back to the agent wallet"
   assert.equal(directCalls, 1);
 });
 
+test("after a held or declined payment, the vault is not asked again straight away", async () => {
+  mode = "paid";
+  const before = vaultCalls.length;
+  await buyFetch("chainstack.celo", { method: "POST", body: "{}" }, `${base}/chainstack/celo`);
+  assert.equal(vaultCalls.length, before, "the pending payment in the last test paused the vault");
+});
+
 test("past the daily vault limit, the vault is not asked", async () => {
   mode = "paid";
   await buyFetch("chainstack.celo", { method: "POST", body: "{}" }, `${base}/chainstack/celo`);

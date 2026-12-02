@@ -96,6 +96,15 @@ export class BuyUnavailable extends Error {}
  */
 export const PAUSE_AFTER_REFUSAL_S = 30 * 60;
 let pausedUntil = 0;
+/**
+ * After Agent Vault declines or holds a payment, it is not asked again for a while: each refusal
+ * emails the owner, and the card's limit will not have reset a minute later. Exported for tests.
+ */
+export const VAULT_PAUSE_S = 6 * 60 * 60;
+let vaultPausedUntil = 0;
+export function vaultPausedAt(): number {
+  return vaultPausedUntil;
+}
 export function buyPausedUntil(): number {
   return pausedUntil;
 }
@@ -117,7 +126,7 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
     if (spent + max > cap) throw new BuyUnavailable(`buy budget for today is spent (${formatUnits(spent, c.decimals)} ${c.symbol})`);
 
     // First choice: the owner's Agent Vault wallet pays, under the spending rules set there.
-    if (vaultWallet() && (await vaultPaidSince(since)) < vaultDailyLimit()) {
+    if (vaultWallet() && Date.now() >= vaultPausedUntil && (await vaultPaidSince(since)) < vaultDailyLimit()) {
       const method = (init.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
       const v = await payThroughVault({
         url: target,
@@ -130,7 +139,8 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
         await recordBuyCall({ service, amount: max.toString(), token: c.symbol, tx: v.txHash, ok: 1, note: VAULT_NOTE });
         return new Response(v.body, { status: v.status, headers: { "Content-Type": "application/json" } });
       }
-      console.log(`buy via Agent Vault: ${v.outcome}, ${v.reason}; paying from the agent wallet`);
+      vaultPausedUntil = Date.now() + VAULT_PAUSE_S * 1000;
+      console.log(`buy via Agent Vault: ${v.outcome}, ${v.reason}; not asked again until ${new Date(vaultPausedUntil).toISOString()}`);
     }
 
     if (Date.now() < pausedUntil) throw new BuyUnavailable(`buy refused the last payment; paused until ${new Date(pausedUntil).toISOString()}`);
