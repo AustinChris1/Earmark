@@ -1,7 +1,11 @@
 /**
  * Pays a share of an Earmark drive over x402, the way another agent would: no wallet UI, no human.
  *
- *   X402_PAYER_KEY=0x... pnpm --filter @earmark/agent x402:pay <driveId> <amount> [name]
+ *   X402_PAYER_KEY=0x... pnpm --filter @earmark/agent x402:pay <driveCode> <amount> [name]
+ *
+ * With SELF_AGENT_KEY set to a registered Self agent's key, the request is also signed with its Self
+ * Agent ID. Earmark checks the signature on Celo before it settles, and records the payment as that
+ * agent's (listed at /api/self-payments). A signature that does not verify is refused with 401.
  *
  * The payer signs an EIP-3009 authorisation for the drive's token; Celo's facilitator settles it to
  * the Earmark agent, and the agent forwards it into the drive with contribute(), so the money still
@@ -11,9 +15,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import { x402Client } from "@x402/core/client";
 import { x402HTTPClient } from "@x402/core/http";
 import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { SelfAgent } from "@selfxyz/agent-sdk";
 
 const [driveId, amount, name = "another agent"] = process.argv.slice(2);
-const base = process.env.EARMARK_URL ?? "https://earmark-agent.onrender.com";
+const base = process.env.EARMARK_URL ?? "https://earmark.chat";
 const key = process.env.X402_PAYER_KEY;
 
 if (!driveId || !amount || !key) {
@@ -30,7 +35,13 @@ const url = `${base}/x402/drive/${driveId}?amt=${encodeURIComponent(amount)}&nam
 console.log(`payer ${signer.address}`);
 console.log(`GET ${url}`);
 
-const first = await fetch(url);
+// Optional: sign as a Self agent. Each request gets a fresh signature, since a replay is refused.
+const selfKey = process.env.SELF_AGENT_KEY;
+const selfAgent = selfKey ? new SelfAgent({ privateKey: (selfKey.startsWith("0x") ? selfKey : `0x${selfKey}`) as `0x${string}`, network: "mainnet" }) : null;
+const signed = async (): Promise<Record<string, string>> => (selfAgent ? ((await selfAgent.signRequest("GET", url)) as Record<string, string>) : {});
+if (selfAgent) console.log(`signing as Self agent ${selfAgent.address}`);
+
+const first = await fetch(url, { headers: await signed() });
 console.log(`-> ${first.status}`);
 if (first.status !== 402) {
   console.log(await first.text());
@@ -45,7 +56,7 @@ const payload = await http.createPaymentPayload(required);
 const headers = http.encodePaymentSignatureHeader(payload);
 console.log("signed; retrying with PAYMENT-SIGNATURE");
 
-const paid = await fetch(url, { headers });
+const paid = await fetch(url, { headers: { ...headers, ...(await signed()) } });
 console.log(`-> ${paid.status}`);
 const body = await paid.text();
 console.log(body);

@@ -94,3 +94,10 @@ test("past the daily vault limit, the vault is not asked", async () => {
   await buyFetch("chainstack.celo", { method: "POST", body: "{}" }, `${base}/chainstack/celo`);
   assert.equal(vaultCalls.length, before, "two vault payments today already");
 });
+
+test("a used-up Agent Vault plan is not asked again until the month turns", async () => {
+  const { vaultPauseUntil } = await import("../src/buy.js");
+  const now = Date.UTC(2026, 11, 3, 8, 17);
+  assert.equal(vaultPauseUntil("plan_quota_reached", now), Date.UTC(2027, 0, 1));
+  assert.equal(vaultPauseUntil("declined", now), now + 6 * 3600 * 1000);
+});

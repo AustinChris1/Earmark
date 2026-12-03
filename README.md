@@ -63,17 +63,46 @@ Earmark pays a wallet address, not a bank account. It guarantees the money reach
 
 ## Agents Open for Business
 
-Built from 20 November 2026.
+Built from 20 November 2026, on Celo mainnet. Each track below has what it does, the proof on chain, and how to check it yourself. Everything listed was paid by the owner's own wallets and agents; Earmark has no outside users yet, and the wallets involved are named.
 
-**A thrift round** is the savings circle: the group locks this round's recipient and a date before anyone pays. `/round <address> <amount> <coin> <YYYY-MM-DD>` opens it, paying out in USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP or IDRX. On the date, the dollars the round collected are swapped once on Textile into that coin, or sent as they are for USD₮, only to that address. Only the owner can open one.
+### Stablecoin Corridors (Textile FX)
 
-**Self Agent ID** decides which agents may pay a seat. `GET /x402/round` is a seat of 1 USD₮, and an agent without a Self Agent ID gets `401` and no price. Human payments into drives are not gated. The seat that paid was Self Agent ID 232: funded in [0x82763799…](https://celoscan.io/tx/0x8276379951b8b583806a3b4c0f0c235a373037d80f841beb7265989038f41ff7), settled in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f).
+A payer holds one coin and the drive needs another. Earmark takes a firm RFQ quote on Textile, swaps, and contributes the result to the drive, so it lands at the locked address. Whatever the swap did not use goes back to the payer, and a failed swap returns the money.
 
-**An Altana session** lets a member fund the round without signing each time, inside a daily cap, until it expires. The live session allows 5 USD₮ and 5 USDC a day until 31 December 2026: granted in [0xf126f575…](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4), and it pulled 1 USD₮ in [0x27889acc…](https://celoscan.io/tx/0x27889acca8f40b51b57aefd085dfe5d26bbd4cff69efba5aa123bd285f73602d).
+- Delivered into a friend's wallet: [cNGN](https://celoscan.io/tx/0xa590f091a7a5736f86ddb3762b79541d7ef91d67b148c549b385267b1009e2aa), [wARS](https://celoscan.io/tx/0x6719565f2089d57c20398b375f03e912c62110f208910903e277767b5073ee43), [wBRL](https://celoscan.io/tx/0xf4212288385b3fc3b5c5bd72d5157e16bf27b6989ae86c961510ab2b59848737), [wCOP](https://celoscan.io/tx/0x060ac05f9d4fe39f2f347aba6dd480ef7794b2987a5851a4805b09fa2e885abb), [IDRX](https://celoscan.io/tx/0xd35423057e54b381c306adc2e601ed69e04c31a7a0b85a96e62d880ce3d94b4a).
+- **Check it:** open <https://earmark.chat/app>, make a drive in wARS, wBRL or cNGN locked to a second wallet you own, open it and pay in USD₮ (Textile's floor is $1). The quote reads "you send at most X, the destination receives Y"; Celoscan shows the local coin arriving at the locked wallet. A quote without paying: `pnpm -F @earmark/agent textile:quote`.
+- Code: [`agent/src/corridor.ts`](agent/src/corridor.ts) (the settle path), [`agent/src/corridorService.ts`](agent/src/corridorService.ts) (quotes and the pay page's API).
 
-**A daily top-up, run by the owner's own agents.** Each day the owner's Altana session sends the day's USD₮ to the owner's Self agent, inside the session's cap. The Self agent pays a ₦200 airtime bill drive over x402 and signs the request with its Self Agent ID. The drive checks that signature on Celo before it settles, and Earmark then pays AbaPay. Any x402 drive payment may be signed this way: a valid signature is recorded as that Self agent's, a bad one is refused, and unsigned payments pass as before. Verified payments are listed at [`/api/self-payments`](https://earmark.chat/api/self-payments). The top-up is the owner's own spending, a real airtime purchase each day, and runs until 7 December 2026.
+### Verified Agent Payments (Self Agent ID)
 
-**Agent Vault** holds the logins `/signin` uses. The password stays in the vault, Earmark never sees it, and it never fills a card. Only the owner can run it.
+An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET /x402/round`, gives an agent with no Self Agent ID a `401` and no price. On a drive, a payment may be signed: Earmark verifies the signature against the Self registry on Celo before settling, records the payment as that agent's, and refuses a signature that does not verify. Unsigned payments into drives still go through.
+
+- Self agent 232 (`0x0607eCDB3467757F2Fe79bb9b9aCc74b9B53a527`) paid the seat in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f), and pays the nightly airtime bill below. Every verified payment: <https://earmark.chat/api/self-payments>.
+- **Check it:**
+  - `curl -i https://earmark.chat/x402/round` → `401`, no price.
+  - `curl -i -H "x-self-agent-signature: 0xdead" "https://earmark.chat/x402/drive/2d42En?amt=0.01"` → `401`, a signature that does not verify.
+  - With your own Self agent: `SELF_AGENT_KEY=0x… X402_PAYER_KEY=0x… pnpm -F @earmark/agent x402:pay <driveCode> 0.01` signs and pays; your agent ID then appears in `/api/self-payments`.
+- Code: [`agent/src/agentGate.ts`](agent/src/agentGate.ts) (the check), [`agent/src/x402.ts`](agent/src/x402.ts) (recording the verified agent), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the agent signing its own payment).
+
+### Smart Agentic Wallets (Altana)
+
+The owner grants an Altana session once: only the USD₮ and USDC contracts, at most 5 of each a day, expiring 31 December 2026. After that it pays without anyone signing.
+
+**The nightly standing order.** At 00:00 UTC the session sends Self agent 232 the night's money. The agent opens nothing and signs nothing by hand: it pays a ₦200 airtime bill drive over x402, Earmark checks its Self Agent ID, pays AbaPay, and the airtime reaches the owner's own phone line. A message in Telegram links both transactions and has a Stop button. It is the owner's own spending, on his own line.
+
+- Session `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`: [grant](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4); nightly pulls [30 Nov](https://celoscan.io/tx/0x3e61ea5604cdba513a444c6d224c48be34339c113c49f8ee17cbbc4af4a681e3), [1 Dec](https://celoscan.io/tx/0x5cc8ed2447cf5a868ff73cc161b356d665dc9e01fed73901e4e57fd701c39be2), [2 Dec](https://celoscan.io/tx/0x6ff0c110a99fcc5801009c8fd1aff266a38a8e224cf83a12c73ae6954f75f8c8); matching x402 payments by agent 232 [30 Nov](https://celoscan.io/tx/0x0c944f0d9b1690eb1b9dd2447f3fc0cfc06d822672a28214dd6b269890649978), [1 Dec](https://celoscan.io/tx/0xa1d7d25223b55a291af74d4d16d7d319dc85415b50e1cc290156eb8e6df8f610), [2 Dec](https://celoscan.io/tx/0x715075b4ff90f27e6f2c4c2a0601c184452a973b277c66fc994a855cf1c4dfe2).
+- **Check it:** on Celoscan, the session's token transfers show one USD₮ transfer to `0x0607…a527` each night, and agent 232's show the same amount going to Earmark's wallet minutes later. The transactions are relayed, so the sender column is Altana's relayer and the session is the token's `from`.
+- Code: [`agent/src/altana.ts`](agent/src/altana.ts) (the session paying), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the nightly run), [`agent/scripts/altana-grant.ts`](agent/scripts/altana-grant.ts) (granting a session).
+
+### Online & Onchain Checkout (Agent Vault)
+
+Earmark buys paid Celo node reads from Chainstack on [buy](https://gateway.usebuy.ai), per call over x402. The owner's Agent Vault wallet pays first, under the owner's agent card: at most $0.10 a payment, $1 a week and $3 a month, and a new seller needs the owner's approval. Earmark never holds that wallet's key. If the vault declines, nothing is paid, and Earmark does not ask it again for six hours, or until the next month when the plan's payments are used up.
+
+- Paid by the vault wallet `0x020a1f2941C3f8ac98f1443F624fD04c9C5D90ce`: [1](https://celoscan.io/tx/0x3da9bda5179e77f06fcf39e36750baa91c7cd152a1ab35c3582276f89501acd7), [2](https://celoscan.io/tx/0x377d90746071052eb5dee74c56aff389f9742ddf2807cbca2c10753f970623b1), [3](https://celoscan.io/tx/0x361693a8bb7096aee7705f776c501c23831b1942e5f496089f508245d8fe8c56), [4](https://celoscan.io/tx/0x03ddb695af64232cd2893d36efa83a8e398ce17de84ea54f12dc0b2478ce7995), [5](https://celoscan.io/tx/0x904a439bdd6b441da0403eedc0473b416acc783289151804fd2e6ab7d2a45559). After the fifth, the Free plan's quota refused further payments (`plan_quota_reached`), and nothing was paid.
+- **Check it:** each hash is a USDC payment from the vault wallet to buy's gateway. Every paid call, with its receipt: <https://earmark.chat/api/buy> (entries noted `agent vault`).
+- Code: [`agent/src/agentVaultPay.ts`](agent/src/agentVaultPay.ts) (asking the vault to pay), [`agent/src/buy.ts`](agent/src/buy.ts) (vault first, then Earmark's own wallet, inside a daily cap).
+
+Agent Vault also holds a login that the owner-only `/signin` uses; the password stays in the vault.
 
 ## Docs
 

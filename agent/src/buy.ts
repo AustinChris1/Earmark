@@ -101,6 +101,19 @@ let pausedUntil = 0;
  * emails the owner, and the card's limit will not have reset a minute later. Exported for tests.
  */
 export const VAULT_PAUSE_S = 6 * 60 * 60;
+/**
+ * When the vault is next asked after a payment it did not make. A plan whose payments are used up
+ * stays used up until the month turns, so asking every six hours only sends the owner more declines.
+ * Exported for tests.
+ */
+export function vaultPauseUntil(reason: string, now: number): number {
+  if (/plan_quota/i.test(reason)) {
+    const d = new Date(now);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  }
+  return now + VAULT_PAUSE_S * 1000;
+}
+
 let vaultPausedUntil = 0;
 export function vaultPausedAt(): number {
   return vaultPausedUntil;
@@ -139,7 +152,7 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
         await recordBuyCall({ service, amount: max.toString(), token: c.symbol, tx: v.txHash, ok: 1, note: VAULT_NOTE });
         return new Response(v.body, { status: v.status, headers: { "Content-Type": "application/json" } });
       }
-      vaultPausedUntil = Date.now() + VAULT_PAUSE_S * 1000;
+      vaultPausedUntil = vaultPauseUntil(v.reason, Date.now());
       console.log(`buy via Agent Vault: ${v.outcome}, ${v.reason}; not asked again until ${new Date(vaultPausedUntil).toISOString()}`);
     }
 
