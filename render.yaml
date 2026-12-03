@@ -92,6 +92,19 @@ services:
       # Remove SELF_TOPUP_UNTIL, or press Stop in the chat, to end it.
       - key: SELF_AGENT_KEY
         sync: false
+      # Nightly cNGN standing order from the Altana session, swapped on Textile, to a named person.
+      - key: CNGN_ORDER_TO
+        value: "0x105CCB6Fcc2C9e7c0C358badf96bE0605FD726aB"
+      - key: CNGN_ORDER_NAME
+        value: David
+      - key: CNGN_ORDER_NAIRA
+        value: "1600"
+      - key: CNGN_ORDER_UNTIL
+        value: 2026-12-07
+      - key: CNGN_ORDER_HOUR_UTC
+        value: "1"
+      - key: CNGN_ORDER_MAX_USD
+        value: "1.6"
       - key: SELF_TOPUP_FROM_DRIVE
         value: "17"
       - key: SELF_TOPUP_UNTIL

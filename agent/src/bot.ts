@@ -76,6 +76,7 @@ import { aiEnabled, parseDriveRequest } from "./ai.js";
 import { driveCode, parseDriveRef } from "./driveCode.js";
 import { canStopAutopay, onAutopayNote, stopAutopay } from "./autopay.js";
 import { onSelfTopupNote, stopSelfTopup } from "./selfTopup.js";
+import { onStandingOrderNote, stopStandingOrder } from "./standingOrder.js";
 import { parseRound } from "./round.js";
 import { canStopRound, onRoundNote, openRound, roundStatusText, stopRound } from "./roundService.js";
 import { signInTo } from "./vaultSignin.js";
@@ -990,6 +991,16 @@ function registerHandlers(b: Bot) {
       return ctx.reply("🔁 Auto top-up stopped. Nothing more will be opened or paid.");
     }
 
+    if (data === "co:stop") {
+      if (!isOwner(ctx.from?.id)) {
+        return ctx.answerCallbackQuery({ text: "Only the owner can stop the standing order.", show_alert: true });
+      }
+      await stopStandingOrder();
+      await ctx.answerCallbackQuery({ text: "Stopped" });
+      await ctx.editMessageReplyMarkup().catch(() => {});
+      return ctx.reply("🇳🇬 Standing order stopped. Nothing more will be pulled from the Altana session or sent.");
+    }
+
     if (data === "st:stop") {
       if (!isOwner(ctx.from?.id)) {
         return ctx.answerCallbackQuery({ text: "Only the owner can stop the daily top-up.", show_alert: true });
@@ -1283,6 +1294,12 @@ export function startBot(): Bot | null {
     await bot!.api.sendMessage(chat, html, {
       ...HTML,
       ...(withStop ? { reply_markup: new InlineKeyboard().text("⏹ Stop auto top-up", "ap:stop") } : {}),
+    });
+  });
+  onStandingOrderNote(async (chat, html, withStop) => {
+    await bot!.api.sendMessage(chat, html, {
+      ...HTML,
+      ...(withStop ? { reply_markup: new InlineKeyboard().text("⏹ Stop standing order", "co:stop") } : {}),
     });
   });
   onSelfTopupNote(async (chat, html, withStop) => {

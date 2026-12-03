@@ -107,6 +107,14 @@ function enqueue(row: CorridorRow) {
   queue = queue.then(() => run(row));
 }
 
+/** Runs one stored intent through the same queue as the pay page, and waits for it to finish. */
+export async function settleIntent(id: string): Promise<void> {
+  const row = await getCorridorIntent(id);
+  if (!row) throw new Error(`No corridor intent ${id}.`);
+  enqueue(row);
+  await queue;
+}
+
 /** Picks up anything that arrived but did not finish, e.g. across a restart. */
 export async function resumeCorridor() {
   for (const row of await unsettledCorridorIntents()) enqueue(row);
