@@ -4,7 +4,7 @@ import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { formatUnits } from "viem";
 import { account, ERC20_ABI, publicClient } from "./chain.js";
 import { env, tokenBySymbol } from "./config.js";
-import { buySpentSince, pendingIntents, recordBuyCall, vaultPaidSince } from "./db.js";
+import { buySpentSince, getMeta, pendingIntents, recordBuyCall, setMeta, vaultPaidSince } from "./db.js";
 import { payThroughVault, VAULT_NOTE, vaultDailyLimit, vaultWallet } from "./agentVaultPay.js";
 
 /**
@@ -115,6 +115,8 @@ export function vaultPauseUntil(reason: string, now: number): number {
 }
 
 let vaultPausedUntil = 0;
+let vaultPauseLoaded = false;
+const VAULT_PAUSE_KEY = "buy:vault-paused-until";
 export function vaultPausedAt(): number {
   return vaultPausedUntil;
 }
@@ -139,6 +141,11 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
     if (spent + max > cap) throw new BuyUnavailable(`buy budget for today is spent (${formatUnits(spent, c.decimals)} ${c.symbol})`);
 
     // First choice: the owner's Agent Vault wallet pays, under the spending rules set there.
+    // The pause is kept in the database too: a redeploy must not ask a refusing vault again.
+    if (vaultWallet() && !vaultPauseLoaded) {
+      vaultPauseLoaded = true;
+      vaultPausedUntil = Math.max(vaultPausedUntil, Number((await getMeta(VAULT_PAUSE_KEY).catch(() => undefined)) ?? 0));
+    }
     if (vaultWallet() && Date.now() >= vaultPausedUntil && (await vaultPaidSince(since)) < vaultDailyLimit()) {
       const method = (init.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
       const v = await payThroughVault({
@@ -153,6 +160,7 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
         return new Response(v.body, { status: v.status, headers: { "Content-Type": "application/json" } });
       }
       vaultPausedUntil = vaultPauseUntil(v.reason, Date.now());
+      await setMeta(VAULT_PAUSE_KEY, String(vaultPausedUntil)).catch(() => {});
       console.log(`buy via Agent Vault: ${v.outcome}, ${v.reason}; not asked again until ${new Date(vaultPausedUntil).toISOString()}`);
     }
 
