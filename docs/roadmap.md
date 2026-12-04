@@ -12,7 +12,7 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - Telegram, the website with any Celo wallet, or another agent. ERC-8004 identity, agent 9806.
 - A thrift round: one locked address, one date, paid in the recipient's coin and sent only there.
 - Self Agent ID on that round's seat. An agent with none is turned away. A drive payment may be signed too: a valid signature is recorded as that agent's, a bad one is refused.
-- Two nightly standing orders from the owner's Altana session: ₦1,600 in cNGN to David, swapped on Textile and sent only to his locked wallet, and an airtime bill the owner's Self agent pays over x402.
+- Standing orders from the owner's Altana session: a cNGN payment swapped on Textile and sent only to a locked wallet, and an airtime bill the owner's Self agent pays over x402.
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault paying Earmark's buy calls under the owner's card limits, and sign-in from `/signin`. Earmark never holds the vault's key or the password.
 

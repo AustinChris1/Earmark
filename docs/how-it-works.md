@@ -81,19 +81,19 @@ An Altana session can fund the same round. The live one allows 5 USD₮ and 5 US
 
 The session wallet is `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`. It was granted in [0xf126f575…](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4) and pulled 1 USD₮ in [0x27889acc…](https://celoscan.io/tx/0x27889acca8f40b51b57aefd085dfe5d26bbd4cff69efba5aa123bd285f73602d).
 
-## A daily top-up by the owner's agents
+## A standing order run by the owner's agents
 
-The owner can set one bill to repeat daily. Each run does three things, each signed by a different key:
+The owner can set one bill to repeat on a schedule. Each run does three things, each signed by a different key:
 
-1. The Altana session sends the day's USD₮ to the owner's Self agent, `0x0607eCDB…a527`. It sends only what the agent is short of, and stays inside the session's daily cap.
-2. The Self agent pays the day's USD₮ bill drive over x402. Both the request for a price and the paying request carry its Self Agent ID signature, and the drive checks it on Celo before settling.
+1. The Altana session sends the run's USD₮ to the owner's Self agent, `0x0607eCDB…a527`. It sends only what the agent is short of, and stays inside the session's daily cap.
+2. The Self agent pays the run's USD₮ bill drive over x402. Both the request for a price and the paying request carry its Self Agent ID signature, and the drive checks it on Celo before settling.
 3. Earmark pays AbaPay for the full drive, and the airtime arrives.
 
 Before paying, the run reads the new drive back from the chain. The first read goes to Chainstack's node, bought on buy for one call and paid from the owner's Agent Vault wallet under the spending rules set there. If that read is not available, the public node is used instead.
 
 A drive payment does not need a signature. When one is sent, a valid one names the payment `Self agent <id>` and is listed at `/api/self-payments`, and an invalid one is refused before any price. An unsigned payer cannot take that name.
 
-The day is recorded before anything moves, so a restart cannot pay twice. The owner can stop it from the chat. It repeats drive #17's ₦200 bill until 7 December 2026, capped at 0.30 USD₮ a run.
+Each run is recorded before anything moves, so a restart cannot pay twice. The owner can stop it from the chat. It repeats drive #17's ₦200 bill until 7 December 2026, capped at 0.30 USD₮ a run.
 
 ## Signing in
 

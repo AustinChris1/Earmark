@@ -39,7 +39,7 @@ No withdraw, no owner, no pause, no upgrade. A wrong destination cannot be rescu
 | `corridor.ts`, `corridorService.ts`, `textile.ts` | Paying in another coin: quote, firm RFQ, swap, contribute, return the rest |
 | `round.ts`, `roundService.ts` | One thrift round: tracked USD₮, one date, cNGN to the locked address |
 | `agentGate.ts` | Self Agent ID on `/x402/round`, where no signature means no price, and on `/x402/drive`, where a signature is optional but checked |
-| `selfTopup.ts` | The owner's daily top-up: Altana session → Self agent → x402 bill drive → AbaPay |
+| `selfTopup.ts` | The owner's bill standing order: Altana session → Self agent → x402 bill drive → AbaPay |
 | `altana.ts` | Pulls USD₮ or USDC from a stored session, inside its cap |
 | `vaultSignin.ts` | Fills a stored Agent Vault login. Never a card |
 | `agentVaultPay.ts` | Pays a buy call from the owner's Agent Vault wallet, inside its spending rules, before the agent wallet would |
