@@ -1,6 +1,6 @@
 # Roadmap
 
-What is built, what is next, and what Earmark depends on. Honest about the difference: everything under "Next" and "Later" is a plan, not a promise. Last updated 28 November 2026.
+What is built, what is next, and what Earmark depends on. Honest about the difference: everything under "Next" and "Later" is a plan, not a promise. Last updated 4 December 2026.
 
 ## Built and live on Celo mainnet
 
@@ -12,9 +12,9 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - Telegram, the website with any Celo wallet, or another agent. ERC-8004 identity, agent 9806.
 - A thrift round: one locked address, one date, paid in the recipient's coin and sent only there.
 - Self Agent ID on that round's seat. An agent with none is turned away. A drive payment may be signed too: a valid signature is recorded as that agent's, a bad one is refused.
-- A daily top-up: the owner's Altana session funds the owner's Self agent, which pays a bill drive over x402.
+- Two nightly standing orders from the owner's Altana session: ₦1,600 in cNGN to David, swapped on Textile and sent only to his locked wallet, and an airtime bill the owner's Self agent pays over x402.
 - An Altana session that can fund the round, inside a daily cap, until it expires.
-- Agent Vault sign-in from `/signin`. No card, and the password stays in the vault.
+- Agent Vault paying Earmark's buy calls under the owner's card limits, and sign-in from `/signin`. Earmark never holds the vault's key or the password.
 
 ## What Earmark depends on
 
@@ -26,14 +26,16 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 | **Ripio** | Buying and cashing out local money | Links only; Earmark never holds the money |
 | **buy** | Reading a typed sentence, backup node | Falls back to Earmark's own key and nodes |
 | **Self Agent ID** | Who may pay the thrift seat | The seat answers 503 and takes no payment. Drives are not gated |
-| **Altana** | Funding a thrift round from a granted session | That pull stops. An x402 seat can still fund the round |
-| **Agent Vault** | Signing in from `/signin` | Sign-in stops. The password was never here |
+| **Altana** | The standing orders, and funding a thrift round, from a granted session | Those payments stop and nothing moves. An x402 seat can still fund the round |
+| **Agent Vault** | Paying buy calls, and signing in from `/signin` | Earmark pays buy from its own wallet, inside its daily cap. Sign-in stops |
 
 A collection, a bill and a swap do not call Altana, Agent Vault or Self Agent ID. If one of them stops, only that row stops.
 
 AbaPay is the single point of failure worth naming. It has already happened once: their airtime supplier had an outage, the bill could not be delivered, and everyone was refunded within minutes. That is the designed behaviour, but one provider is still one provider.
 
 ## Next
+
+**Standing orders for everyone.** Today both standing orders run from the one session the owner granted. Next, any member sets one up from the bot or the website: create an Altana wallet with a passkey, grant Earmark a capped session for one person or one bill, choose how much and how often, and see, pause or stop it from the chat. Earmark would hold one session key per member, so this ships only with per-member caps, revocation and a full history of what each order paid.
 
 **A second source for top-ups.** Bills go through one provider today. The plan is a provider interface so a top-up can be bought from whoever is up, with AbaPay staying the provider for Nigerian electricity.
 
