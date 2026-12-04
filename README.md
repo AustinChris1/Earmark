@@ -63,12 +63,33 @@ Earmark pays a wallet address, not a bank account. It guarantees the money reach
 
 ## Agents Open for Business
 
-Built from 20 November 2026, on Celo mainnet. Each track below has what it does, the proof on chain, and how to check it yourself. Everything listed was paid by the owner's own wallets and agents; Earmark has no outside users yet, and the wallets involved are named.
+Each track below has what it does, the proof on Celo mainnet, and how to check it yourself. The volume is the owner's own use and two standing orders the owner set up: one pays David, a named recipient, and one pays the owner's own phone bill. Every wallet involved is named here.
+
+### Built during the hackathon (from 20 November 2026)
+
+Earmark existed before this hackathon. Before 20 November it already had: the Earmark contract and drives locked to one address, the Telegram bot and the web app, bill drives paid through AbaPay, Textile swaps on the pay page, and x402 drive payments. The last commit before the hackathon is [`c6c8263`](https://github.com/AustinChris1/Earmark/commit/c6c8263) (3 November 2026).
+
+Written from 20 November, from [`8238c42`](https://github.com/AustinChris1/Earmark/commit/8238c42) onwards (about 3,400 lines across 50 files):
+
+| What | Files |
+|---|---|
+| Self Agent ID: the round seat refuses an agent without one; signed drive payments are verified on Celo and recorded as that agent's | [`agentGate.ts`](agent/src/agentGate.ts), changes to [`x402.ts`](agent/src/x402.ts) and [`db.ts`](agent/src/db.ts), [`self-register.ts`](agent/scripts/self-register.ts), `x402:pay` signing as a Self agent |
+| Altana: granting a session, and paying from it inside its cap | [`altana.ts`](agent/src/altana.ts), [`altana-grant.ts`](agent/scripts/altana-grant.ts) |
+| The nightly airtime standing order: Altana funds Self agent 232, which pays over x402 | [`selfTopup.ts`](agent/src/selfTopup.ts) |
+| The nightly cNGN standing order to David: Altana pays, Textile swaps, the naira lands at his locked wallet | [`standingOrder.ts`](agent/src/standingOrder.ts), changes to [`corridorService.ts`](agent/src/corridorService.ts) |
+| Agent Vault paying Earmark's buy calls under the owner's card, and backing off when it declines | [`agentVaultPay.ts`](agent/src/agentVaultPay.ts), changes to [`buy.ts`](agent/src/buy.ts) and [`chain.ts`](agent/src/chain.ts) |
+| A thrift round (owner only) with a Self-gated x402 seat, paying out in the recipient's coin. Opened and funded; it has not paid out on mainnet | [`round.ts`](agent/src/round.ts), [`roundService.ts`](agent/src/roundService.ts) |
+| Agent Vault login for the owner-only `/signin` | [`vaultSignin.ts`](agent/src/vaultSignin.ts) |
+| Tests for all of the above, offline, and a CI fix for parallel test databases | [`agentvault`](agent/test/agentvault.test.mts), [`selftopup`](agent/test/selftopup.test.mts), [`standingorder`](agent/test/standingorder.test.mts), [`round`](agent/test/round.test.mts), [`owner`](agent/test/owner.test.mts) |
+| The site's open-rails grid with Self, Altana and Agent Vault; terms page | `web/` |
+
+The full list: `git log --since=2026-11-20`.
 
 ### Stablecoin Corridors (Textile FX)
 
 A payer holds one coin and the drive needs another. Earmark takes a firm RFQ quote on Textile, swaps, and contributes the result to the drive, so it lands at the locked address. Whatever the swap did not use goes back to the payer, and a failed swap returns the money.
 
+- To David each night, ₦1,600 in cNGN from the Altana standing order: [3 Dec](https://celoscan.io/tx/0x0c863544bddb18098eabdd5a2c98917eb65ec75af7e689ea1f2e683acf3e1720), [4 Dec](https://celoscan.io/tx/0x64ab840997e520a058e020dae2cb9c687fc0b9c2dc3a5075329370755a80f58c).
 - Delivered into a friend's wallet: [cNGN](https://celoscan.io/tx/0xa590f091a7a5736f86ddb3762b79541d7ef91d67b148c549b385267b1009e2aa), [wARS](https://celoscan.io/tx/0x6719565f2089d57c20398b375f03e912c62110f208910903e277767b5073ee43), [wBRL](https://celoscan.io/tx/0xf4212288385b3fc3b5c5bd72d5157e16bf27b6989ae86c961510ab2b59848737), [wCOP](https://celoscan.io/tx/0x060ac05f9d4fe39f2f347aba6dd480ef7794b2987a5851a4805b09fa2e885abb), [IDRX](https://celoscan.io/tx/0xd35423057e54b381c306adc2e601ed69e04c31a7a0b85a96e62d880ce3d94b4a).
 - **Check it:** open <https://earmark.chat/app>, make a drive in wARS, wBRL or cNGN locked to a second wallet you own, open it and pay in USD₮ (Textile's floor is $1). The quote reads "you send at most X, the destination receives Y"; Celoscan shows the local coin arriving at the locked wallet. A quote without paying: `pnpm -F @earmark/agent textile:quote`.
 - Code: [`agent/src/corridor.ts`](agent/src/corridor.ts) (the settle path), [`agent/src/corridorService.ts`](agent/src/corridorService.ts) (quotes and the pay page's API).
@@ -88,11 +109,12 @@ An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET 
 
 The owner grants an Altana session once: only the USD₮ and USDC contracts, at most 5 of each a day, expiring 31 December 2026. After that it pays without anyone signing.
 
-**The nightly standing order.** At 00:00 UTC the session sends Self agent 232 the night's money. The agent opens nothing and signs nothing by hand: it pays a ₦200 airtime bill drive over x402, Earmark checks its Self Agent ID, pays AbaPay, and the airtime reaches the owner's own phone line. A message in Telegram links both transactions and has a Stop button. It is the owner's own spending, on his own line.
+**The nightly airtime standing order.** At 00:00 UTC the session sends Self agent 232 the night's money. The agent opens nothing and signs nothing by hand: it pays a ₦200 airtime bill drive over x402, Earmark checks its Self Agent ID, pays AbaPay, and the airtime reaches the owner's own phone line. A message in Telegram links both transactions and has a Stop button. It is the owner's own spending, on his own line.
 
 **The nightly naira standing order.** At 01:00 UTC the same session pays David ₦1,600 in cNGN. Earmark opens a cNGN drive locked to his wallet `0x105CCB6Fcc2C9e7c0C358badf96bE0605FD726aB`, the session sends the USD₮, and Earmark swaps it on Textile and pays the drive, so the naira lands at his wallet. Unused dollars go back to the session; a failed swap returns them all. Code: [`agent/src/standingOrder.ts`](agent/src/standingOrder.ts).
 
-- Session `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`: [grant](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4); nightly pulls [30 Nov](https://celoscan.io/tx/0x3e61ea5604cdba513a444c6d224c48be34339c113c49f8ee17cbbc4af4a681e3), [1 Dec](https://celoscan.io/tx/0x5cc8ed2447cf5a868ff73cc161b356d665dc9e01fed73901e4e57fd701c39be2), [2 Dec](https://celoscan.io/tx/0x6ff0c110a99fcc5801009c8fd1aff266a38a8e224cf83a12c73ae6954f75f8c8); matching x402 payments by agent 232 [30 Nov](https://celoscan.io/tx/0x0c944f0d9b1690eb1b9dd2447f3fc0cfc06d822672a28214dd6b269890649978), [1 Dec](https://celoscan.io/tx/0xa1d7d25223b55a291af74d4d16d7d319dc85415b50e1cc290156eb8e6df8f610), [2 Dec](https://celoscan.io/tx/0x715075b4ff90f27e6f2c4c2a0601c184452a973b277c66fc994a855cf1c4dfe2).
+- Session `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`: [grant](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4); nightly pulls [30 Nov](https://celoscan.io/tx/0x3e61ea5604cdba513a444c6d224c48be34339c113c49f8ee17cbbc4af4a681e3), [1 Dec](https://celoscan.io/tx/0x5cc8ed2447cf5a868ff73cc161b356d665dc9e01fed73901e4e57fd701c39be2), [2 Dec](https://celoscan.io/tx/0x6ff0c110a99fcc5801009c8fd1aff266a38a8e224cf83a12c73ae6954f75f8c8), [3 Dec](https://celoscan.io/tx/0xf6a3c160bf15c5720a2691de214bf292d2cb09412e188bb80174a9a79c46635a), [4 Dec](https://celoscan.io/tx/0x1e9c2f91fca50ddd07907ec6a96338437487f42b7dce50be61db8c4d8fbdc115); matching x402 payments by agent 232 [30 Nov](https://celoscan.io/tx/0x0c944f0d9b1690eb1b9dd2447f3fc0cfc06d822672a28214dd6b269890649978), [1 Dec](https://celoscan.io/tx/0xa1d7d25223b55a291af74d4d16d7d319dc85415b50e1cc290156eb8e6df8f610), [2 Dec](https://celoscan.io/tx/0x715075b4ff90f27e6f2c4c2a0601c184452a973b277c66fc994a855cf1c4dfe2), [3 Dec](https://celoscan.io/tx/0x276184eba379d2204dbd3241831285af3a0350d8437cf6b262e026fdff022d28), [4 Dec](https://celoscan.io/tx/0x645196759b8a8a7befd3dd3207a10b8b4c30218369847dcefab6b35553def3d0).
+- Pulls for David's standing order: [3 Dec](https://celoscan.io/tx/0x6441f4d249d47df88f26bf6de912f23ecf874f63b790a01b5b035f6fd84c59bd), [4 Dec](https://celoscan.io/tx/0x567c5f1a6a8ed82cd3f6635434eee1200fb60b787891df37a6899f71230ea30c).
 - **Check it:** on Celoscan, the session's token transfers show one USD₮ transfer to `0x0607…a527` each night, and agent 232's show the same amount going to Earmark's wallet minutes later. The transactions are relayed, so the sender column is Altana's relayer and the session is the token's `from`.
 - Code: [`agent/src/altana.ts`](agent/src/altana.ts) (the session paying), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the nightly run), [`agent/scripts/altana-grant.ts`](agent/scripts/altana-grant.ts) (granting a session).
 
