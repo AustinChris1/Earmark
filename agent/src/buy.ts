@@ -116,7 +116,8 @@ export function vaultPauseUntil(reason: string, now: number): number {
 
 let vaultPausedUntil = 0;
 let vaultPauseLoaded = false;
-const VAULT_PAUSE_KEY = "buy:vault-paused-until";
+// A new key when the owner's plan changes, so a pause set under the old plan does not carry over (Plus, 4 Dec 2026).
+const VAULT_PAUSE_KEY = "buy:vault-paused-until:plus";
 export function vaultPausedAt(): number {
   return vaultPausedUntil;
 }
