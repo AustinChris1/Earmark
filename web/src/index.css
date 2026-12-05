@@ -374,3 +374,18 @@ input::placeholder {
   border-radius: 999px !important;
   padding: 0 12px !important;
 }
+
+/* The rails marquee: two copies of the list slide left forever; hovering stops it. */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee-track {
+  animation: marquee 38s linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+}
