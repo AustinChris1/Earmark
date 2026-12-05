@@ -88,6 +88,7 @@ Written from 20 November, from [`8238c42`](https://github.com/AustinChris1/Earma
 
 | What | Files |
 |---|---|
+| Textile FX corridors: a round pays out in the recipient's own coin (cNGN, wARS, wBRL, wCOP, IDRX, USDC or USA₮) through a Textile swap, with Textile's minimum checked when it opens; a standing order swapped into cNGN for a locked wallet; a pair with no makers now answers plainly, and a swap's hash is saved the moment it is sent so a restart never swaps twice. First mainnet deliveries in wCOP and IDRX | [`round.ts`](agent/src/round.ts), [`roundService.ts`](agent/src/roundService.ts), [`standingOrder.ts`](agent/src/standingOrder.ts), changes to [`textile.ts`](agent/src/textile.ts) and [`corridorService.ts`](agent/src/corridorService.ts) |
 | Self Agent ID: the round seat refuses an agent without one; signed drive payments are verified on Celo and recorded as that agent's | [`agentGate.ts`](agent/src/agentGate.ts), changes to [`x402.ts`](agent/src/x402.ts) and [`db.ts`](agent/src/db.ts), [`self-register.ts`](agent/scripts/self-register.ts), `x402:pay` signing as a Self agent |
 | Altana: granting a session, and paying from it inside its cap | [`altana.ts`](agent/src/altana.ts), [`altana-grant.ts`](agent/scripts/altana-grant.ts) |
 | A standing order on a bill: Altana funds Self agent 232, which pays over x402 | [`selfTopup.ts`](agent/src/selfTopup.ts) |
