@@ -100,13 +100,6 @@ function short(a: string) {
 
 const canHover = () => typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-/** A thin bar along the top that fills as the page is read. */
-function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
-  const x = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.3 });
-  return <motion.div aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-[3px] origin-left" style={{ scaleX: x, background: "var(--brand)" }} />;
-}
-
 /** A button that leans toward the cursor, then springs back. */
 function Magnetic({ children, className = "", style, href }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; href: string }) {
   const still = useReducedMotion();
@@ -820,7 +813,6 @@ export function Landing() {
 
   return (
     <Shell>
-      <ScrollProgress />
       <main>
         <Hero />
 
