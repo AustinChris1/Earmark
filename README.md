@@ -6,6 +6,8 @@
 
 Live on Celo mainnet. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, and an AI agent can settle a share over x402.
 
+![Earmark: money that carries its destination](docs/images/r-hero.jpg)
+
 ## In one minute
 
 A family is paying a child's school fees. Today someone collects everyone's share into their own account and promises to pay the school. Sometimes they do. Sometimes the money is needed for something urgent first, or the person stops answering. The transfer worked; the bill is still unpaid.
@@ -22,6 +24,17 @@ If the school does not have a wallet, Earmark cannot pay it. It pays wallet addr
 **Bills Earmark pays itself.** For Nigerian electricity and airtime, and for phone top-ups in 140+ countries (Claro, Movistar and Personal in Argentina; Claro, TIM and Vivo in Brazil), there is no wallet to lock, so Earmark pays the provider. The group collects into Earmark's wallet, and when the drive is full the agent pays the bill through [AbaPay](https://agents.abapays.com) over x402 and posts the meter token or receipt in the chat. Unused headroom goes back to the people who paid, and if the bill cannot be paid, everyone gets their share back. This is the one kind of drive where Earmark holds the money, and only until the bill is paid.
 
 **Pay in your own money.** A relative in Buenos Aires, São Paulo or Bogotá pays in Argentine pesos (wARS), reais (wBRL) or Colombian pesos (wCOP), someone in Lagos in naira (cNGN), someone holding rupiah in IDRX, anyone else in USD₮, USDC or USA₮. Earmark swaps it on [Textile FX](https://textilecredit.com) into the coin the drive collects, and returns whatever the swap did not use. No Argentine pesos on chain yet? The pay page links straight into [Ripio](https://ramp.ripio.com) to buy them.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/bill-paid.jpg" alt="A bill drive paid: MTN airtime, delivered by Earmark through AbaPay"></td>
+<td width="50%"><img src="docs/images/swap-paid.jpg" alt="A cNGN drive paid in full, swapped on Textile FX and sent straight to the locked address"></td>
+</tr>
+<tr>
+<td>A bill drive, paid: Earmark bought the airtime itself through AbaPay.</td>
+<td>A cNGN drive, paid in full: every share went straight to the locked address.</td>
+</tr>
+</table>
 
 The name: to earmark money is to set it aside for one purpose. The word comes from a notch cut into an animal's ear, which cannot be undone. The logo is that notch.
 
@@ -63,6 +76,8 @@ Earmark pays a wallet address, not a bank account. It guarantees the money reach
 
 ## Agents Open for Business
 
+![Now agents pay too: Self Agent ID, Altana, Agent Vault](docs/images/r-agents.jpg)
+
 Each track below has what it does, the proof on Celo mainnet, and how to check it yourself. Every wallet involved is named here; the Altana session and the Self agent are the owner's.
 
 ### Built during the hackathon (from 20 November 2026)
@@ -86,6 +101,8 @@ Written from 20 November, from [`8238c42`](https://github.com/AustinChris1/Earma
 The full list: `git log --since=2026-11-20`.
 
 ### Stablecoin Corridors (Textile FX)
+
+![Pay in your own money: pick a currency, it lands as the drive's coin](docs/images/r-currency.jpg)
 
 A payer holds one coin and the drive needs another. Earmark takes a firm RFQ quote on Textile, swaps, and contributes the result to the drive, so it lands at the locked address. Whatever the swap did not use goes back to the payer, and a failed swap returns the money.
 
