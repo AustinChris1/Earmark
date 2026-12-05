@@ -28,7 +28,7 @@ If the school does not have a wallet, Earmark cannot pay it. It pays wallet addr
 <table>
 <tr>
 <td width="50%"><img src="docs/images/bill-paid.jpg" alt="A bill drive paid: MTN airtime, delivered by Earmark through AbaPay"></td>
-<td width="50%"><img src="docs/images/swap-paid.jpg" alt="A cNGN drive paid in full, swapped on Textile FX and sent straight to the locked address"></td>
+<td width="50%"><img src="docs/images/swap-paid.jpg" alt="A cNGN drive paid in full, every share sent straight to the locked address"></td>
 </tr>
 <tr>
 <td>A bill drive, paid: Earmark bought the airtime itself through AbaPay.</td>
