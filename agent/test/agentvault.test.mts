@@ -101,3 +101,10 @@ test("a used-up Agent Vault plan is not asked again until the month turns", asyn
   assert.equal(vaultPauseUntil("plan_quota_reached", now), Date.UTC(2027, 0, 1));
   assert.equal(vaultPauseUntil("declined", now), now + 6 * 3600 * 1000);
 });
+
+test("a send the node already holds is recognised, so a retry does not fail a payment on its way", async () => {
+  const { isAlreadyKnown } = await import("../src/chain.js");
+  assert.equal(isAlreadyKnown({ details: "already known" }), true);
+  assert.equal(isAlreadyKnown(new Error("RPC Request failed. Details: already known")), true);
+  assert.equal(isAlreadyKnown({ details: "insufficient funds for gas" }), false);
+});

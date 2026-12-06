@@ -3,6 +3,8 @@ import {
   createWalletClient,
   fallback,
   http,
+  keccak256,
+  type Transport,
   parseAbi,
   parseEventLogs,
   type Address,
@@ -38,6 +40,34 @@ export const ERC20_ABI = parseAbi([
 export const chain = isLocal ? { ...celo, id: LOCAL_CHAIN_ID, name: "Hardhat" } : celo;
 export const account = privateKeyToAccount(env.AGENT_PRIVATE_KEY);
 
+/**
+ * A send the node already holds is not a failure. When a retry of eth_sendRawTransaction (after a
+ * timeout, or on the next endpoint) is answered "already known", the first attempt reached the
+ * network: return that transaction's hash instead of failing a payment that is already on its way.
+ * Exported for tests.
+ */
+export function isAlreadyKnown(e: unknown): boolean {
+  const text = [(e as { details?: string })?.details, (e as Error)?.message, String((e as { cause?: unknown })?.cause ?? "")].join(" ");
+  return /already known|already imported|known transaction/i.test(text);
+}
+function sendsOnce(t: Transport): Transport {
+  return (opts) => {
+    const inner = t(opts);
+    return {
+      ...inner,
+      async request(args: { method: string; params?: unknown }) {
+        try {
+          return await inner.request(args as never);
+        } catch (e) {
+          const raw = (args.params as unknown[] | undefined)?.[0];
+          if (args.method === "eth_sendRawTransaction" && typeof raw === "string" && isAlreadyKnown(e)) return keccak256(raw as Hex);
+          throw e;
+        }
+      },
+    } as ReturnType<Transport>;
+  };
+}
+
 // One endpoint is a single point of failure for a watcher that must not miss a payment. When both
 // fail, Earmark buys reads from Chainstack through buy, batched so one payment covers many calls.
 const endpoints = [env.CELO_RPC_URL, env.CELO_RPC_FALLBACK].filter((u, i, a) => u && a.indexOf(u) === i);
@@ -53,7 +83,7 @@ const transport = isLocal
 export const publicClient = createPublicClient({ chain, transport });
 // Sending is never routed through buy: buy is for paid reads, and a spent daily budget there must not
 // stop a payment. Transactions go only to the free endpoints, so a refusal shows its own reason.
-const writeTransport = isLocal || endpoints.length < 2 ? http(env.CELO_RPC_URL) : fallback(endpoints.map((u) => http(u)));
+const writeTransport = isLocal || endpoints.length < 2 ? sendsOnce(http(env.CELO_RPC_URL)) : fallback(endpoints.map((u) => sendsOnce(http(u))));
 export const walletClient = createWalletClient({ chain, account, transport: writeTransport });
 
 // Every agent transaction carries the hackathon attribution tag.
