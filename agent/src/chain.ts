@@ -51,7 +51,10 @@ const transport = isLocal
     : fallback([...endpoints.map((u) => http(u)), ...paidNode]);
 
 export const publicClient = createPublicClient({ chain, transport });
-export const walletClient = createWalletClient({ chain, account, transport });
+// Sending is never routed through buy: buy is for paid reads, and a spent daily budget there must not
+// stop a payment. Transactions go only to the free endpoints, so a refusal shows its own reason.
+const writeTransport = isLocal || endpoints.length < 2 ? http(env.CELO_RPC_URL) : fallback(endpoints.map((u) => http(u)));
+export const walletClient = createWalletClient({ chain, account, transport: writeTransport });
 
 // Every agent transaction carries the hackathon attribution tag.
 export const tagSuffix: Hex | undefined = env.ATTRIBUTION_TAG ? toDataSuffix(env.ATTRIBUTION_TAG) : undefined;
