@@ -154,6 +154,8 @@ export async function settle<Q extends Firm>(intent: CorridorIntent, deps: Corri
 
   // Local coin already bought but not yet in the drive; if that last step fails, it goes back too.
   let bought: { swapHash: Hex; received: bigint } | undefined;
+  // Set once the drive has taken the local coin: after that, that coin is never refunded again.
+  let contributed: Hex | undefined;
 
   try {
     // No direct corridor (USA₮ into naira, pesos into naira): all of it becomes USDT first.
@@ -182,6 +184,7 @@ export async function settle<Q extends Firm>(intent: CorridorIntent, deps: Corri
     }
 
     const contributeTx = await deps.contribute(intent.drive_id, drive.token, received, intent.memo);
+    contributed = contributeTx;
     let refundTx: Hex | undefined;
     if (held > 0n) refundTx = await deps.refund(heldToken, intent.payer, held);
     await deps.setStatus(intent.id, "contributed", {
@@ -193,6 +196,16 @@ export async function settle<Q extends Firm>(intent: CorridorIntent, deps: Corri
     return { status: "contributed", contributeTx, swapTx: swapHash, local: received, refundTx, refunded: refundTx ? held : undefined };
   } catch (e) {
     if (bought?.received === 0n) throw e;
+    if (contributed) {
+      // The drive was paid; only returning the unused change failed. Refunding the local coin now
+      // would pay it out a second time, from someone else's money. Leave the change for a person.
+      await deps.setStatus(intent.id, "failed", {
+        swap_tx: bought?.swapHash ?? "",
+        contribute_tx: contributed,
+        note: `Drive paid; returning the change failed: ${(e as Error).message}`,
+      });
+      throw e;
+    }
     const reason = `${bought ? "Paying the drive" : "Swap"} failed: ${(e as Error).message}`;
     try {
       if (bought) {

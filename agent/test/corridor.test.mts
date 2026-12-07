@@ -202,3 +202,18 @@ test("a share under Textile's smallest sell is refused before anyone pays", () =
   // When the ladder cannot be read, nothing is blocked; a refused swap is still refunded.
   assert.equal(sellMinimumMessage(1n, undefined, wars, wbrl), null);
 });
+
+test("once the drive has taken the coin, a failed change refund never refunds that coin again", async () => {
+  let refunds = 0;
+  const { deps, log } = fakeDeps({
+    refund: async (token, _to, amount) => {
+      refunds++;
+      log.push(`refund ${name(token)} ${amount}`);
+      throw new Error("node down");
+    },
+  });
+  await assert.rejects(settle(intent(), deps), /node down/);
+  assert.equal(refunds, 1, "only the change refund was attempted");
+  assert.ok(!log.some((l) => l.startsWith("refund cNGN")), "the cNGN the drive took is never refunded");
+  assert.equal(log.at(-1), "status failed");
+});
