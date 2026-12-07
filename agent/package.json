@@ -15,6 +15,7 @@
     "abapay:quote": "tsx scripts/abapay-quote.ts",
     "bitrefill:quote": "tsx scripts/bitrefill-quote.ts",
     "altana:grant": "tsx scripts/altana-grant.ts",
+    "altana:revoke": "tsx scripts/altana-revoke.ts",
     "self:register": "tsx scripts/self-register.ts"
   },
   "dependencies": {

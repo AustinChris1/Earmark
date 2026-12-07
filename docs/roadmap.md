@@ -25,7 +25,7 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 | **Celo** | The contract and every payment | Everything stops |
 | **Ripio** | Buying and cashing out local money | Links only; Earmark never holds the money |
 | **buy** | Reading a typed sentence, backup node | Falls back to Earmark's own key and nodes |
-| **Self Agent ID** | Who may pay the thrift seat | The seat answers 503 and takes no payment. Drives are not gated |
+| **Self Agent ID** | Who may pay the thrift seat | The seat answers 503 and takes no payment. Unsigned drive payments still go through; a signed one gets 503 until the check is back |
 | **Altana** | The standing orders, and funding a thrift round, from a granted session | Those payments stop and nothing moves. An x402 seat can still fund the round |
 | **Agent Vault** | Paying buy calls, and signing in from `/signin` | Earmark pays buy from its own wallet, inside its daily cap. Sign-in stops |
 

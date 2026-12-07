@@ -88,7 +88,7 @@ Written from 20 November, from [`8238c42`](https://github.com/AustinChris1/Earma
 
 | What | Files |
 |---|---|
-| Textile FX corridors: a round pays out in the recipient's own coin (cNGN, wARS, wBRL, wCOP, IDRX, USDC or USA₮) through a Textile swap, with Textile's minimum checked when it opens; a standing order swapped into cNGN for a locked wallet; a pair with no makers now answers plainly, and a swap's hash is saved the moment it is sent so a restart never swaps twice. First mainnet deliveries in wCOP and IDRX | [`round.ts`](agent/src/round.ts), [`roundService.ts`](agent/src/roundService.ts), [`standingOrder.ts`](agent/src/standingOrder.ts), changes to [`textile.ts`](agent/src/textile.ts) and [`corridorService.ts`](agent/src/corridorService.ts) |
+| Textile FX corridors: a round pays out in the recipient's own coin (cNGN, wARS, wBRL, wCOP, IDRX, USDC or USA₮) through a Textile swap, with Textile's minimum checked when it opens; a standing order swapped into cNGN for a locked wallet; a pair with no makers now answers plainly, and a round's swap hash is saved the moment it is sent, so a restart never swaps a round twice. First mainnet deliveries in wCOP and IDRX | [`round.ts`](agent/src/round.ts), [`roundService.ts`](agent/src/roundService.ts), [`standingOrder.ts`](agent/src/standingOrder.ts), changes to [`textile.ts`](agent/src/textile.ts) and [`corridorService.ts`](agent/src/corridorService.ts) |
 | Self Agent ID: the round seat refuses an agent without one; signed drive payments are verified on Celo and recorded as that agent's | [`agentGate.ts`](agent/src/agentGate.ts), changes to [`x402.ts`](agent/src/x402.ts) and [`db.ts`](agent/src/db.ts), [`self-register.ts`](agent/scripts/self-register.ts), `x402:pay` signing as a Self agent |
 | Altana: granting a session, and paying from it inside its cap | [`altana.ts`](agent/src/altana.ts), [`altana-grant.ts`](agent/scripts/altana-grant.ts) |
 | A standing order on a bill: Altana funds Self agent 232, which pays over x402 | [`selfTopup.ts`](agent/src/selfTopup.ts) |
@@ -114,12 +114,12 @@ A payer holds one coin and the drive needs another. Earmark takes a firm RFQ quo
 
 ### Verified Agent Payments (Self Agent ID)
 
-An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET /x402/round`, gives an agent with no Self Agent ID a `401` and no price. On a drive, a payment may be signed: Earmark verifies the signature against the Self registry on Celo before settling, records the payment as that agent's, and refuses a signature that does not verify. Unsigned payments into drives still go through.
+An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET /x402/round`, gives an agent with no Self Agent ID a `401` and no price. On a drive, a payment may be signed: Earmark checks each signed request with Self's SDK verifier on Celo mainnet (the signature, and that the signing key is a registered agent), records the payment as that agent's, and refuses a signature that does not verify. Unsigned payments into drives still go through.
 
 - Self agent 232 (`0x0607eCDB3467757F2Fe79bb9b9aCc74b9B53a527`) paid the seat in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f), and pays the bill drives below. Every verified payment: <https://earmark.chat/api/self-payments>.
 - **Check it:**
   - `curl -i https://earmark.chat/x402/round` → `401`, no price.
-  - `curl -i -H "x-self-agent-signature: 0xdead" "https://earmark.chat/x402/drive/2d42En?amt=0.01"` → `401`, a signature that does not verify.
+  - `curl -i -H "x-self-agent-signature: 0xdead" "https://earmark.chat/x402/drive/2d42En?amt=0.01"` → `401`, a half-signed request (no timestamp) is refused before any price.
   - With your own Self agent: `SELF_AGENT_KEY=0x… X402_PAYER_KEY=0x… pnpm -F @earmark/agent x402:pay <driveCode> 0.01` signs and pays; your agent ID then appears in `/api/self-payments`.
 - Code: [`agent/src/agentGate.ts`](agent/src/agentGate.ts) (the check), [`agent/src/x402.ts`](agent/src/x402.ts) (recording the verified agent), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the agent signing its own payment).
 
@@ -134,9 +134,11 @@ The owner grants an Altana session once: only the USD₮ and USDC contracts, at 
 - Session `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`: [grant](https://celoscan.io/tx/0xf126f5758423e5bcb701c58dd69f2456e7e353007668fdd59fe53e5e8c40fbd4); pulls for the bill [30 Nov](https://celoscan.io/tx/0x3e61ea5604cdba513a444c6d224c48be34339c113c49f8ee17cbbc4af4a681e3), [1 Dec](https://celoscan.io/tx/0x5cc8ed2447cf5a868ff73cc161b356d665dc9e01fed73901e4e57fd701c39be2), [2 Dec](https://celoscan.io/tx/0x6ff0c110a99fcc5801009c8fd1aff266a38a8e224cf83a12c73ae6954f75f8c8), [3 Dec](https://celoscan.io/tx/0xf6a3c160bf15c5720a2691de214bf292d2cb09412e188bb80174a9a79c46635a), [4 Dec](https://celoscan.io/tx/0x1e9c2f91fca50ddd07907ec6a96338437487f42b7dce50be61db8c4d8fbdc115); matching x402 payments by agent 232 [30 Nov](https://celoscan.io/tx/0x0c944f0d9b1690eb1b9dd2447f3fc0cfc06d822672a28214dd6b269890649978), [1 Dec](https://celoscan.io/tx/0xa1d7d25223b55a291af74d4d16d7d319dc85415b50e1cc290156eb8e6df8f610), [2 Dec](https://celoscan.io/tx/0x715075b4ff90f27e6f2c4c2a0601c184452a973b277c66fc994a855cf1c4dfe2), [3 Dec](https://celoscan.io/tx/0x276184eba379d2204dbd3241831285af3a0350d8437cf6b262e026fdff022d28), [4 Dec](https://celoscan.io/tx/0x645196759b8a8a7befd3dd3207a10b8b4c30218369847dcefab6b35553def3d0).
 - Pulls for the cNGN standing order: [3 Dec](https://celoscan.io/tx/0x6441f4d249d47df88f26bf6de912f23ecf874f63b790a01b5b035f6fd84c59bd), [4 Dec](https://celoscan.io/tx/0x567c5f1a6a8ed82cd3f6635434eee1200fb60b787891df37a6899f71230ea30c).
 - **Check it:** on Celoscan, the session's token transfers show a USD₮ transfer to `0x0607…a527` for each run, and agent 232's show the same amount going to Earmark's wallet minutes later. The transactions are relayed, so the sender column is Altana's relayer and the session is the token's `from`.
+- **Revoked:** both standing orders have ended, and the owner revoked the session with `altana-revoke.ts` on 7 Dec: [0xaa42d479…](https://celoscan.io/tx/0xaa42d479e405d9ed67610b2d5ee7a3a985e10ed4748b5239d223b5328cb0fedd). The session key can no longer move anything.
+
 **Next: standing orders for everyone.** Today both standing orders run from the one session the owner granted. The next step is letting any member set one up from the bot or the website: create an Altana wallet with a passkey, grant Earmark a capped session for one person or bill, how much and how often, and see, pause or stop it from the chat.
 
-- Code: [`agent/src/altana.ts`](agent/src/altana.ts) (the session paying), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the bill standing order), [`agent/scripts/altana-grant.ts`](agent/scripts/altana-grant.ts) (granting a session).
+- Code: [`agent/src/altana.ts`](agent/src/altana.ts) (the session paying), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the bill standing order), [`agent/scripts/altana-grant.ts`](agent/scripts/altana-grant.ts) (granting a session), [`agent/scripts/altana-revoke.ts`](agent/scripts/altana-revoke.ts) (revoking it).
 
 ### Online & Onchain Checkout (Agent Vault)
 

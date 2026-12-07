@@ -86,7 +86,7 @@ The session wallet is `0x10968FFa3b16511a2B6B15E0BEb6afC04F8e9284`. It was grant
 The owner can set one bill to repeat on a schedule. Each run does three things, each signed by a different key:
 
 1. The Altana session sends the run's USD₮ to the owner's Self agent, `0x0607eCDB…a527`. It sends only what the agent is short of, and stays inside the session's daily cap.
-2. The Self agent pays the run's USD₮ bill drive over x402. Both the request for a price and the paying request carry its Self Agent ID signature, and the drive checks it on Celo before settling.
+2. The Self agent pays the run's USD₮ bill drive over x402. Both the request for a price and the paying request carry its Self Agent ID signature, and the drive checks it with Self's SDK verifier on Celo mainnet.
 3. Earmark pays AbaPay for the full drive, and the airtime arrives.
 
 Before paying, the run reads the new drive back from the chain. The first read goes to Chainstack's node, bought on buy for one call and paid from the owner's Agent Vault wallet under the spending rules set there. If that read is not available, the public node is used instead.
