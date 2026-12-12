@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { BookOpen, Moon, PiggyBank, Sun, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Moon, PiggyBank, Sun, type LucideIcon } from "lucide-react";
 import { Wordmark } from "../brand/Logo";
 import { useTheme } from "../lib/theme";
 
@@ -13,7 +13,8 @@ function NavItem({ to, icon: Icon, children }: { to: string; icon: LucideIcon; c
       {({ isActive }) => (
         <>
           <Icon className="h-4 w-4" aria-hidden style={{ color: isActive ? "var(--accent)" : "currentColor" }} />
-          {children}
+          {/* On the narrowest phones the icons carry the nav, so the wordmark keeps its room. */}
+          <span className="max-[400px]:sr-only">{children}</span>
         </>
       )}
     </NavLink>
@@ -31,6 +32,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Site">
             <NavItem to="/app" icon={PiggyBank}>Drives</NavItem>
+            <NavItem to="/agents" icon={Bot}>Agents</NavItem>
             <NavItem to="/docs" icon={BookOpen}>Docs</NavItem>
             <button
               onClick={toggle}
@@ -50,6 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Footer">
             <a href="https://t.me/Earmarked_bot" className="rounded hover:underline">Telegram</a>
             <Link to="/app" className="rounded hover:underline">Drives</Link>
+            <Link to="/agents" className="rounded hover:underline">For agents</Link>
             <Link to="/docs" className="rounded hover:underline">Docs</Link>
             <Link to="/docs/faq" className="rounded hover:underline">FAQ</Link>
             <Link to="/docs/privacy" className="rounded hover:underline">Privacy</Link>

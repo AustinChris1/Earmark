@@ -227,15 +227,15 @@ export function OrderPage() {
   const want = /^\d+(\.\d+)?$/.test(amount) ? parseUnits(amount, order.coin.decimals) : 0n;
   const funded = balance !== null && want > 0n && balance >= want;
   const until = order.expiry ? new Date(order.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null;
+  const headroom = want / 100n > parseUnits("0.5", order.coin.decimals) ? want / 100n : parseUnits("0.5", order.coin.decimals);
+  const capText = order.status === "pending" ? (want > 0n ? `${fmt(want + headroom)} ${sym}` : null) : `${order.cap} ${sym}`;
+  const shareText = order.status === "pending" ? (want > 0n ? `${fmt(want)} ${sym}` : null) : `${order.amount} ${sym}`;
 
   return (
     <Shell>
-      <main className="mx-auto max-w-xl px-4 py-10 sm:py-14">
-        <p className="text-sm font-semibold" style={{ color: "var(--accent)" }}>
-          Standing order
-        </p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
-          {order.name}'s share of {order.collection?.label ?? "a monthly collection"}
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:py-14">
+        <h1 className="max-w-2xl font-display text-3xl leading-[1.08] tracking-[-0.02em] text-balance sm:text-4xl">
+          {order.name}'s share of {order.collection?.label ?? "a monthly collection"}, paid every month
         </h1>
         {order.collection && (
           <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
@@ -246,8 +246,11 @@ export function OrderPage() {
           </p>
         )}
 
+        <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
+        <Allowing share={shareText} cap={capText} sym={sym} until={until} status={order.status} />
+        <div className="min-w-0 lg:row-start-1">
         {order.status === "pending" ? (
-          <ol className="mt-8 space-y-4">
+          <ol className="space-y-4">
             <Step n={1} title="Make your own wallet" done={!!walletAddr}>
               <p>
                 A wallet behind a passkey on this phone or computer, so nobody else can open it, Earmark included. You can move your money out of it
@@ -272,7 +275,7 @@ export function OrderPage() {
                   onChange={(e) => setAmount(e.target.value.trim())}
                   inputMode="decimal"
                   placeholder="25"
-                  className="mt-1 w-40 rounded-lg px-3 py-2 tabular-nums"
+                  className="mt-1 block w-40 rounded-lg px-3 py-2 tabular-nums"
                   style={{ border: "1px solid var(--line)", background: "var(--bg)" }}
                 />
               </label>
@@ -291,8 +294,7 @@ export function OrderPage() {
               <p>
                 Your wallet will allow Earmark's key to send at most{" "}
                 <b>
-                  {want > 0n ? fmt(want + (want / 100n > parseUnits("0.5", order.coin.decimals) ? want / 100n : parseUnits("0.5", order.coin.decimals))) : "your share plus fees"}{" "}
-                  {sym} a month
+                  {capText ?? `your share plus fees in ${sym}`} a month
                 </b>
                 , only in {sym}, for 12 months. The wallet enforces that on chain. Earmark sends it to the collection's drive, where it lands at the
                 locked destination, credited to {order.name}.
@@ -325,7 +327,7 @@ export function OrderPage() {
             </Step>
           </ol>
         ) : (
-          <section className="mt-8 rounded-xl p-5" style={{ border: "1px solid var(--line)" }}>
+          <section className="rounded-xl p-5" style={{ border: "1px solid var(--line)" }}>
             <p className="flex items-center gap-2 font-semibold">
               {order.status === "active" ? <Check className="h-4 w-4" style={{ color: "var(--accent)" }} /> : order.status === "paused" ? <Pause className="h-4 w-4" /> : <Square className="h-4 w-4" />}
               {order.status === "active" ? `On: ${order.amount} ${sym} every month` : order.status === "paused" ? "Paused" : "Stopped"}
@@ -402,6 +404,8 @@ export function OrderPage() {
         <p className="mt-10 text-xs" style={{ color: "var(--text-muted)" }}>
           This page's link is how you manage the order. Keep it to yourself.
         </p>
+        </div>
+        </div>
       </main>
     </Shell>
   );
@@ -460,6 +464,38 @@ function MoveOut({ order, wallet, passkey, balance }: { order: Order; wallet: Ad
         </div>
       )}
     </section>
+  );
+}
+
+/** What the member is agreeing to, in one place, kept in view while they go through the steps. */
+function Allowing({ share, cap, sym, until, status }: { share: string | null; cap: string | null; sym: string; until: string | null; status: Order["status"] }) {
+  const rows: [string, string][] = [
+    ["Each month", share ? `${share} into the collection` : "Your share, once you choose it"],
+    ["Most it can send", cap ? `${cap} a month, fees included` : `Your share plus a small fee, in ${sym}`],
+    ["Ends", until ?? "12 months after you switch it on"],
+  ];
+  return (
+    <aside className="surface rounded-xl p-5 text-sm lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" aria-label="What you are allowing">
+      <h2 className="font-display text-xl">{status === "pending" ? "What you're allowing" : "What your wallet allows"}</h2>
+      <dl className="mt-3 divide-y" style={{ borderColor: "var(--line)" }}>
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-0.5 py-2.5" style={{ borderColor: "var(--line)" }}>
+            <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
+              {k}
+            </dt>
+            <dd className="font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+        Earmark's key can only send {sym}, and never more than that in a month. Your wallet checks both on chain, not Earmark. Each month
+        Earmark takes your share and pays it into the collection's drive in the same run, credited to you; if the drive can't take it, the
+        money comes back to this wallet.
+      </p>
+      <p className="mt-3 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+        Pause or stop it here or with /orders in the bot, any time.
+      </p>
+    </aside>
   );
 }
 

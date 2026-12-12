@@ -14,17 +14,21 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
+  Bot,
   ChevronDown,
+  Code2,
   Globe2,
   GraduationCap,
   Home,
   Lock,
   MessagesSquare,
+  Repeat,
   Trophy,
   Users,
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { FlowDiagram } from "../components/FlowDiagram";
 import { Counter } from "../components/Counter";
@@ -89,10 +93,22 @@ const FAQ: { q: string; a: string }[] = [
     a: "A drive collects one coin. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos, reais, Colombian pesos, naira or rupiah; Earmark swaps them in on Textile FX.",
   },
   {
-    q: "Can an agent pay?",
-    a: "Yes, over x402, with one command and no wallet screen. When the agent signs with its Self Agent ID, Earmark checks it on Celo before taking the payment.",
+    q: "Can it come back every month?",
+    a: "Yes. Rent, a service charge, the electricity: whoever opened the drive picks a day, and Earmark opens that month's drive with the same coin, destination, amount and shares. A bill is priced again each month. Only they can pause or stop it.",
+  },
+  {
+    q: "Can my share pay itself?",
+    a: "On a monthly collection, yes. You make a wallet of your own behind a passkey and let Earmark send up to your share each month. Your wallet enforces that cap on chain, not Earmark, and you can stop it from the chat or the page.",
+  },
+  {
+    q: "Can an agent pay, or open a drive?",
+    a: "Both. Any agent can pay a share over x402 with no wallet screen. An agent with a Self Agent ID can also open drives and bill drives without holding gas, over an API or an MCP server.",
   },
 ];
+
+/** A year of a monthly collection: each month opens on its day, the shares come in, one pays itself. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr"];
+const MEMBERS: { name: string; auto?: boolean }[] = [{ name: "Ada" }, { name: "Bayo", auto: true }, { name: "Chi" }, { name: "Dami" }];
 
 function short(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -404,6 +420,100 @@ function Steps() {
   );
 }
 
+function EveryMonth() {
+  const still = useReducedMotion();
+  return (
+    <section className="mx-auto max-w-6xl px-5 pb-24">
+      <div className="grid items-center gap-12 md:grid-cols-[0.85fr_1.15fr]">
+        <div>
+          <SectionTitle>Every month, on its own.</SectionTitle>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            Rent, the service charge, the electricity. Set it up once and Earmark opens each month's drive on your day, with the same locked destination
+            and the same shares, and posts it in the group.
+          </p>
+          <ul className="mt-7 grid gap-4 text-[15px]">
+            <li className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>
+                <Repeat className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block font-semibold">Opens itself</span>
+                <span style={{ color: "var(--text-muted)" }}>A bill is priced again each month. Only whoever set it up can pause or stop it.</span>
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>
+                <Bot className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block font-semibold">Shares that pay themselves</span>
+                <span style={{ color: "var(--text-muted)" }}>
+                  A member lets their own wallet pay their share, up to a monthly cap the wallet enforces. They can stop it any time.
+                </span>
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        <motion.ol
+          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+          initial={still ? false : "hidden"}
+          whileInView="show"
+          viewport={{ once: true, amount: 0.45 }}
+          variants={{ show: { transition: { staggerChildren: 0.42 } } }}
+          aria-label="Four months of one collection"
+        >
+          {MONTHS.map((m, i) => {
+            const current = i === MONTHS.length - 1;
+            return (
+              <motion.li
+                key={m}
+                className="rounded-2xl p-4"
+                style={{ background: current ? "var(--bg-raised)" : "var(--bg-sunken)", border: current ? "1px solid var(--line)" : "1px solid transparent" }}
+                variants={{ hidden: { opacity: 0.35, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } } }}
+              >
+                <p className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span className="font-semibold" style={{ color: "var(--text)" }}>
+                    {m}
+                  </span>
+                  <span>the 5th</span>
+                </p>
+                <p className="mt-2 font-display text-xl leading-tight">Service charge</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
+                  <motion.div
+                    className="h-full origin-left rounded-full"
+                    style={{ background: current ? "var(--brand)" : "var(--accent)" }}
+                    variants={{ hidden: { scaleX: 0 }, show: { scaleX: current ? 0.5 : 1, transition: { duration: 0.9, delay: 0.15, ease: EASE } } }}
+                  />
+                </div>
+                <ul className="mt-3 grid gap-1.5 text-[13px]">
+                  {MEMBERS.map((p, j) => {
+                    const paid = !current || p.auto || j === 0;
+                    return (
+                      <li key={p.name} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5">
+                          {p.auto && <Bot className="h-3.5 w-3.5" style={{ color: "var(--accent)" }} aria-label="pays automatically" />}
+                          {p.name}
+                        </span>
+                        <motion.span
+                          variants={{ hidden: { opacity: 0, scale: 0.6 }, show: { opacity: 1, scale: 1, transition: { duration: 0.3, delay: 0.25 + (p.auto ? 0 : 0.12 * (j + 1)) } } }}
+                          style={{ color: paid ? "var(--accent)" : "var(--pending)" }}
+                        >
+                          {paid ? "paid" : "due"}
+                        </motion.span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </motion.li>
+            );
+          })}
+        </motion.ol>
+      </div>
+    </section>
+  );
+}
+
 /** Pick a currency: the card shows it paid in, and landing as the drive's coin. Cycles until touched. */
 function PayInYourMoney() {
   const [active, setActive] = useState(0);
@@ -610,16 +720,29 @@ function Agents() {
     <section className="py-24" style={{ background: "var(--bg-sunken)" }}>
       <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-[0.9fr_1.1fr]">
         <div className="md:sticky md:top-28 md:self-start">
-          <span className="text-xs font-semibold tracking-[0.16em] uppercase" style={{ color: "var(--accent)" }}>
-            New
-          </span>
-          <h2 className="mt-3 font-display text-4xl leading-[1.02] tracking-[-0.02em] text-balance md:text-6xl">Now agents pay too.</h2>
+          <h2 className="font-display text-4xl leading-[1.02] tracking-[-0.02em] text-balance md:text-6xl">Agents pay, and open drives.</h2>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-            An agent can pay a share or a bill over x402. Earmark checks who it is, and its owner decides how much it may spend.
+            An agent can pay a share or a bill over x402, or open a drive of its own. Earmark checks who it is, and its owner decides how much it may spend.
           </p>
+          <Link
+            to="/agents"
+            className="pressable mt-6 inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"
+            style={{ background: "var(--text)", color: "var(--bg)" }}
+          >
+            <Code2 className="h-4 w-4" aria-hidden /> Earmark for agents
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
         <div className="grid gap-5" style={{ perspective: 1200 }}>
-          <AgentCard index={0} logo="/logos/self.png" title="Self Agent ID" line="An agent with no Self Agent ID gets no price. A signed payment is checked on Celo before Earmark takes the money.">
+          <AgentCard index={0} logo="/icon.svg" title="Open a drive" line="A Self-verified agent opens a drive or a bill drive with one signed request. Earmark pays the gas, and the destination is locked like any other drive.">
+            <pre className="overflow-x-auto rounded-xl p-4 font-mono text-[12.5px] leading-relaxed" style={{ background: "#141410", color: "#e9e9df" }}>
+              <code>{`POST /api/agent/drives
+{ "coin": "USDT", "amount": "120",
+  "destination": "0x5a1c…9e04",
+  "label": "Team dinner, 14 Feb" }`}</code>
+            </pre>
+          </AgentCard>
+          <AgentCard index={1} logo="/logos/self.png" title="Self Agent ID" line="An agent with no Self Agent ID gets no price. A signed payment is checked on Celo before Earmark takes the money.">
             <div className="flex flex-wrap items-center gap-3">
               <Stamp tone="no" delay={0.2}>
                 401 · no ID, no price
@@ -629,10 +752,10 @@ function Agents() {
               </Stamp>
             </div>
           </AgentCard>
-          <AgentCard index={1} logo="/logos/altana.svg" title="Altana" line="A session granted once pays without signing each time, but only inside a daily cap, only to the contracts it allows, and only until it expires.">
+          <AgentCard index={2} logo="/logos/altana.svg" title="Altana" line="A session granted once pays without signing each time, but only inside a daily cap, only to the contracts it allows, and only until it expires.">
             <CapBar />
           </AgentCard>
-          <AgentCard index={2} logo="/logos/agentvault.svg" title="Agent Vault" line="Earmark's paid calls on buy come out of an Agent Vault wallet, under the limits on the owner's card. Earmark never holds that key.">
+          <AgentCard index={3} logo="/logos/agentvault.svg" title="Agent Vault" line="Earmark's paid calls on buy come out of an Agent Vault wallet, under the limits on the owner's card. Earmark never holds that key.">
             <div className="flex flex-wrap items-center gap-3">
               <Stamp tone="ok" delay={0.2}>
                 PAID · $0.01 node read
@@ -651,12 +774,13 @@ function Agents() {
 /** The rails, as a slow marquee that stops when you look at it. */
 function Rails() {
   const still = useReducedMotion();
-  const item = (r: (typeof RAILS)[number], k: string) => (
-    <li key={k} className="flex shrink-0 items-center gap-3 pr-12">
+  // The marquee keeps each rail on one line; the still grid lets labels wrap so it fits a phone.
+  const item = (r: (typeof RAILS)[number], k: string, wrap = false) => (
+    <li key={k} className={wrap ? "flex min-w-0 items-center gap-3" : "flex shrink-0 items-center gap-3 pr-12"}>
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-black/5">
         <img src={r.img} alt="" className="h-7 w-7 object-contain" />
       </span>
-      <span className="leading-tight whitespace-nowrap">
+      <span className={wrap ? "min-w-0 leading-tight" : "leading-tight whitespace-nowrap"}>
         <span className="block font-semibold">{r.name}</span>
         <span className="block text-[13px]" style={{ color: "var(--text-muted)" }}>
           {r.what}
@@ -670,7 +794,7 @@ function Rails() {
         <h2 className="font-display text-3xl tracking-[-0.02em] md:text-5xl">Built on open rails.</h2>
       </div>
       {still ? (
-        <ul className="mx-auto mt-8 grid max-w-6xl grid-cols-2 gap-6 px-5 sm:grid-cols-4">{RAILS.map((r) => item(r, r.name))}</ul>
+        <ul className="mx-auto mt-8 grid max-w-6xl grid-cols-2 gap-6 px-5 sm:grid-cols-4">{RAILS.map((r) => item(r, r.name, true))}</ul>
       ) : (
         <div className="marquee group mt-10 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
           <ul className="marquee-track flex w-max">
@@ -830,6 +954,7 @@ export function Landing() {
         </section>
 
         <Steps />
+        <EveryMonth />
         <PayInYourMoney />
         <Agents />
         <Rails />

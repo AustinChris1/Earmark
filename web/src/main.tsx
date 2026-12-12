@@ -6,6 +6,7 @@ import { DrivePage } from "./routes/Drive";
 import { LivePage } from "./routes/Live";
 import { VerifyPage } from "./routes/Verify";
 import { OrderPage } from "./routes/Order";
+import { AgentsPage } from "./routes/Agents";
 import { AppPage } from "./routes/App";
 import { DocsPage } from "./routes/Docs";
 import { discoverWallet } from "./lib/wallet";
@@ -34,6 +35,7 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/d/:id" element={<DrivePage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/order/:token" element={<OrderPage />} />
+        <Route path="/agents" element={<AgentsPage />} />
         <Route path="/app" element={<AppPage />} />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/docs/:page" element={<DocsPage />} />
