@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@altananetwork/sdk": "1.2.0",
     "@celo/attribution-tags": "^0.3.0",
     "@react-spring/web": "^10.1.2",
     "framer-motion": "^13.1.1",

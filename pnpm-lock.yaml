@@ -124,6 +124,9 @@ importers:
 
   web:
     dependencies:
+      '@altananetwork/sdk':
+        specifier: 1.2.0
+        version: 1.2.0(@types/react@19.2.18)(@wagmi/core@3.6.9(@types/react@19.2.18)(immer@10.0.2)(react@19.2.8)(typescript@5.9.3)(viem@2.56.1(typescript@5.9.3)(zod@4.6.7)))(immer@10.0.2)(react@19.2.8)(typescript@5.9.3)(zod@4.6.7)
       '@celo/attribution-tags':
         specifier: ^0.3.0
         version: 0.3.0(typescript@5.9.3)(viem@2.56.1(typescript@5.9.3)(zod@4.6.7))(zod@4.6.7)
@@ -192,7 +195,7 @@ packages:
     resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
 
   '@agentvault/playwright@https://app.agentvault.io/sdk/agentvault-playwright.tgz':
-    resolution: {integrity: sha512-XmBGudWgIQZSBcy7NR+rQn/9DDtlGW+vHqeYZl3ttv6xbIXmHhpHkq659NvE2ZQ8hW83Xhr4OYV/gP9SVmsriA==, tarball: https://app.agentvault.io/sdk/agentvault-playwright.tgz}
+    resolution: {integrity: sha512-fv/8qn2jhmquyhDlrsDY07A2JbWw2nwjwrcMXNXE3E4QkwA4C9Ze8xuaZFQmt1J25UEwanwioo6rA0ckHLpamw==, tarball: https://app.agentvault.io/sdk/agentvault-playwright.tgz}
     version: 0.0.1
 
   '@altananetwork/sdk@1.2.0':
