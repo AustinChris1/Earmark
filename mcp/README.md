@@ -12,6 +12,10 @@ Use [Earmark](https://earmark.chat) from Claude, Cursor or any MCP client. An Ea
 | `open_drive` | Open a drive locked to a wallet, on Celo (default), Base, Arbitrum or Polygon. Earmark pays the gas | `SELF_AGENT_KEY` |
 | `open_bill_drive` | Open a drive for a bill. When it is full, Earmark pays the bill and refunds anything unused | `SELF_AGENT_KEY` |
 | `pay_drive` | Pay into a Celo drive over x402. Spends real money from the payer wallet | `X402_PAYER_KEY` |
+| `add_webhook` | Get a signed POST when a drive is paid, fills or closes; for one drive or every drive the agent opens | `SELF_AGENT_KEY` |
+| `list_webhooks` | The agent's webhooks and their last deliveries | `SELF_AGENT_KEY` |
+| `test_webhook` | Send a signed test event now | `SELF_AGENT_KEY` |
+| `remove_webhook` | Stop a webhook | `SELF_AGENT_KEY` |
 
 ## Keys
 

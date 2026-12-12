@@ -196,6 +196,32 @@ const SCHEMA = [
      created_at INTEGER NOT NULL,
      PRIMARY KEY (order_id, period)
    )`,
+  // Webhooks: an app or agent asks to be told when a drive is paid, fills or closes.
+  `CREATE TABLE IF NOT EXISTS hooks (
+     id TEXT PRIMARY KEY,
+     owner TEXT NOT NULL,
+     drive_id INTEGER,
+     url TEXT NOT NULL,
+     secret TEXT NOT NULL,
+     events TEXT NOT NULL,
+     fails INTEGER NOT NULL DEFAULT 0,
+     disabled_at INTEGER,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS hook_deliveries (
+     id TEXT PRIMARY KEY,
+     hook_id TEXT NOT NULL,
+     event TEXT NOT NULL,
+     body TEXT NOT NULL,
+     status TEXT NOT NULL,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_at INTEGER NOT NULL,
+     last_code INTEGER,
+     last_error TEXT,
+     created_at INTEGER NOT NULL,
+     delivered_at INTEGER
+   )`,
+  `CREATE INDEX IF NOT EXISTS hook_deliveries_due ON hook_deliveries (status, next_at)`,
 ];
 
 // Columns added after a table first shipped. SQLite has no ADD COLUMN IF NOT EXISTS, so a column
@@ -1017,3 +1043,83 @@ export const activeOrders = () => all<OrderRow>(`SELECT * FROM orders WHERE stat
 export async function dropOrderPayment(orderId: number, period: string) {
   await run(`DELETE FROM order_payments WHERE order_id = ? AND period = ? AND status = 'pulling'`, [orderId, period]);
 }
+
+// --- Webhooks ----------------------------------------------------------------------------------
+
+export type HookEvent = "drive.payment" | "drive.filled" | "drive.closed";
+
+export type HookRow = {
+  id: string;
+  /** `agent:<id>` for a Self agent, `wallet:<0x…>` for the wallet that opened the drive. */
+  owner: string;
+  /** One drive, or null for every drive this owner opens (agents only). */
+  drive_id: number | null;
+  url: string;
+  secret: string;
+  /** Comma-separated HookEvent names. */
+  events: string;
+  fails: number;
+  disabled_at: number | null;
+  created_at: number;
+};
+
+export type HookDeliveryRow = {
+  id: string;
+  hook_id: string;
+  event: string;
+  body: string;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  next_at: number;
+  last_code: number | null;
+  last_error: string | null;
+  created_at: number;
+  delivered_at: number | null;
+};
+
+export async function insertHook(h: Pick<HookRow, "id" | "owner" | "drive_id" | "url" | "secret" | "events">) {
+  await run(`INSERT INTO hooks (id, owner, drive_id, url, secret, events, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
+    h.id, h.owner, h.drive_id, h.url, h.secret, h.events, now(),
+  ]);
+}
+
+export const getHook = (id: string) => one<HookRow>(`SELECT * FROM hooks WHERE id = ?`, [id]);
+
+export const hooksOf = (owner: string) => all<HookRow>(`SELECT * FROM hooks WHERE owner = ? ORDER BY created_at DESC`, [owner]);
+
+/** Hooks a drive's events go to: hooks on that drive, and an agent's hooks on every drive it opened. */
+export const hooksForDrive = (driveId: number, opener: string | null) =>
+  all<HookRow>(
+    `SELECT * FROM hooks WHERE disabled_at IS NULL AND (drive_id = ? OR (drive_id IS NULL AND owner = ?))`,
+    [driveId, opener ?? "-"],
+  );
+
+export async function deleteHook(id: string) {
+  await run(`DELETE FROM hook_deliveries WHERE hook_id = ?`, [id]);
+  await run(`DELETE FROM hooks WHERE id = ?`, [id]);
+}
+
+export async function setHookHealth(id: string, fails: number, disabled: boolean) {
+  await run(`UPDATE hooks SET fails = ?, disabled_at = ? WHERE id = ?`, [fails, disabled ? now() : null, id]);
+}
+
+export async function insertDelivery(d: Pick<HookDeliveryRow, "id" | "hook_id" | "event" | "body">) {
+  await run(`INSERT INTO hook_deliveries (id, hook_id, event, body, status, next_at, created_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)`, [
+    d.id, d.hook_id, d.event, d.body, now(), now(),
+  ]);
+}
+
+export const dueDeliveries = (at: number, limit = 20) =>
+  all<HookDeliveryRow>(`SELECT * FROM hook_deliveries WHERE status = 'pending' AND next_at <= ? ORDER BY next_at LIMIT ?`, [at, limit]);
+
+export async function setDelivery(id: string, fields: Partial<Pick<HookDeliveryRow, "status" | "attempts" | "next_at" | "last_code" | "last_error" | "delivered_at">>) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await run(`UPDATE hook_deliveries SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, [
+    ...keys.map((k) => (fields as Record<string, InValue>)[k] ?? null),
+    id,
+  ]);
+}
+
+export const deliveriesOf = (hookId: string, limit = 10) =>
+  all<HookDeliveryRow>(`SELECT * FROM hook_deliveries WHERE hook_id = ? ORDER BY created_at DESC LIMIT ?`, [hookId, limit]);

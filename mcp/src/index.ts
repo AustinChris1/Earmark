@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Earmark MCP server. Gives any MCP client (Claude, Cursor, an agent framework) Earmark's tools:
- * read a drive, look up bills, quote one, open a drive or a bill drive, and pay a drive over x402.
+ * read a drive, look up bills, quote one, open a drive or a bill drive, pay a drive over x402, and
+ * get webhooks when a drive is paid, fills or closes.
  *
  * Reading and quoting need nothing. Opening needs SELF_AGENT_KEY, a registered Self agent's key:
  * Earmark checks the Self Agent ID on Celo and pays the gas. Paying needs X402_PAYER_KEY, a Celo
@@ -19,7 +20,7 @@ const earmark = new Earmark({
   payerKey: process.env.X402_PAYER_KEY,
 });
 
-const server = new McpServer({ name: "earmark", version: "0.1.0" });
+const server = new McpServer({ name: "earmark", version: "0.3.0" });
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
 const reply = async (work: () => Promise<unknown>): Promise<Result> => {
@@ -87,7 +88,7 @@ server.registerTool(
     description:
       "Open a drive whose money can only go to one wallet, locked on chain now and never changeable. Earmark pays the gas. Needs SELF_AGENT_KEY (a registered Self agent); limited to a few drives per agent per day. Returns the drive's page and pay link to share. On Celo by default; Base takes USDC, Arbitrum and Polygon take USDC and USDT, and their drives are paid from a wallet on the drive page rather than over x402.",
     inputSchema: {
-      chain: z.string().optional().describe("Which chain: celo (default), base, arbitrum or polygon"),
+      chain: z.string().optional().describe("Which chain: celo (default), base, arbitrum, polygon, or optimism once it is live"),
       coin: z.string().describe("Coin symbol, like USDT, USDC or USAT"),
       destination: z.string().regex(/^0x[0-9a-fA-F]{40}$/).describe("The wallet every payment goes to"),
       amount: z.string().describe("Target, in the coin, like 25"),
@@ -124,6 +125,55 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   ({ code, amount, name }) => reply(() => earmark.pay(code, amount, name)),
+);
+
+server.registerTool(
+  "add_webhook",
+  {
+    title: "Get told when a drive is paid",
+    description:
+      "Have Earmark POST to a URL when a drive is paid (drive.payment), reaches its target (drive.filled) or closes (drive.closed). Leave drive out to hear about every drive this agent opens. Needs SELF_AGENT_KEY. Returns a secret once: each POST carries Earmark-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">, so keep the secret to check it.",
+    inputSchema: {
+      url: z.string().url().describe("https URL on the public internet"),
+      drive: z.string().optional().describe("A drive code; leave out for every drive this agent opens"),
+      events: z.array(z.enum(["drive.payment", "drive.filled", "drive.closed"])).optional().describe("Default: all three"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  (args) => reply(() => earmark.addWebhook(args)),
+);
+
+server.registerTool(
+  "list_webhooks",
+  {
+    title: "List webhooks",
+    description: "This agent's webhooks, whether each is healthy, and its last 10 deliveries with the receiver's answer. Needs SELF_AGENT_KEY.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  () => reply(() => earmark.listWebhooks()),
+);
+
+server.registerTool(
+  "test_webhook",
+  {
+    title: "Send a test event",
+    description: "Send a signed test event to a webhook now. For a webhook on every drive, name a drive to use as the sample. Needs SELF_AGENT_KEY.",
+    inputSchema: { id: z.string().describe("The webhook id, like hk_…"), drive: z.string().optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  ({ id, drive }) => reply(() => earmark.testWebhook(id, drive)),
+);
+
+server.registerTool(
+  "remove_webhook",
+  {
+    title: "Remove a webhook",
+    description: "Stop sending events to a webhook. Needs SELF_AGENT_KEY.",
+    inputSchema: { id: z.string().describe("The webhook id, like hk_…") },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  },
+  ({ id }) => reply(() => earmark.removeWebhook(id)),
 );
 
 await server.connect(new StdioServerTransport());

@@ -10,6 +10,7 @@ import { account, driveCount, listDrives, readDrive, readTokenInfo } from "./cha
 import { counts, getDrive, hasPlan, nextInstalment, paymentsFor, planCountFor, reconcileInstalments } from "./db.js";
 import { memoName } from "./format.js";
 import { driveCode, parseDriveRef } from "./driveCode.js";
+import { mountHooks } from "./hooksApi.js";
 import { roundHandler, x402Guard, x402Handler, x402Middleware } from "./x402.js";
 import { agentGate } from "./agentGate.js";
 import { loadRound, roundGuard, roundPublic } from "./roundService.js";
@@ -434,6 +435,8 @@ app.get("/api/openapi.json", (_req, res) => res.json(openapi(env.PUBLIC_URL)));
 app.get("/llms.txt", (_req, res) => res.type("text/plain").send(llmsTxt(env.PUBLIC_URL)));
 app.post("/api/agent/drives", openDriveHandler);
 app.post("/api/agent/bill-drives", openBillDriveHandler);
+// Webhooks, and a progress badge any website can show.
+mountHooks(app);
 
 // Monthly collections set up from the website: the wallet that opened the drive signs.
 app.post("/api/drive/:id/repeat", async (req, res) => {

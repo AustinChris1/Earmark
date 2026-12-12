@@ -5,6 +5,7 @@ import { getDrive, getMeta, insertPayment, markClosed, reconcileInstalments, set
 import { memoName } from "./format.js";
 import { announceContribution } from "./bot.js";
 import { maybeSettleBill, refundClosedBill } from "./billService.js";
+import { emitDriveEvent } from "./webhooks.js";
 
 const POLL_MS = 12_000;
 
@@ -59,6 +60,10 @@ function watchChain(def: ChainDef, startBlock?: bigint) {
             await announceContribution(driveId, memoName(note, payer), amount, log.transactionHash).catch(console.error);
           }
           if (isNew) void maybeSettleBill(driveId);
+          if (isNew) {
+            void emitDriveEvent(driveId, "drive.payment", { tx: log.transactionHash, payer, amount: amount.toString(), name: memoName(note, payer) })
+              .catch((e) => console.error("webhook event:", (e as Error).message));
+          }
         }
         const closed = await publicClient.getContractEvents({
           address: earmark,
@@ -71,6 +76,7 @@ function watchChain(def: ChainDef, startBlock?: bigint) {
           if (log.args.id === undefined) continue;
           const closedId = idOf(log.args.id);
           await markClosed(closedId);
+          void emitDriveEvent(closedId, "drive.closed").catch((e) => console.error("webhook event:", (e as Error).message));
           void refundClosedBill(closedId);
         }
         await setMeta(metaKey, to.toString());

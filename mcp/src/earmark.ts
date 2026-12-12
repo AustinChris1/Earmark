@@ -49,13 +49,34 @@ export class Earmark {
     return fetch(`${this.base}${path}${qs ? `?${qs}` : ""}`).then((r) => this.json(r));
   }
 
-  /** POST signed with the Self agent's key. The body is signed byte for byte, so it is serialised once. */
-  private async signedPost(path: string, payload: unknown) {
-    if (!this.self) throw new Error("Opening a drive needs SELF_AGENT_KEY: the key of an agent registered with Self Agent ID (app.ai.self.xyz).");
+  /** A request signed with the Self agent's key. The body is signed byte for byte, so it is serialised once. */
+  private async signed(method: "GET" | "POST" | "DELETE", path: string, payload?: unknown) {
+    if (!this.self) throw new Error("This needs SELF_AGENT_KEY: the key of an agent registered with Self Agent ID (app.ai.self.xyz).");
     const url = `${this.base}${path}`;
-    const body = JSON.stringify(payload);
-    const headers = await this.self.signRequest("POST", url, body);
-    return fetch(url, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body }).then((r) => this.json(r));
+    const body = payload === undefined ? undefined : JSON.stringify(payload);
+    const headers = await this.self.signRequest(method, url, body);
+    return fetch(url, { method, headers: body ? { ...headers, "content-type": "application/json" } : headers, body }).then((r) => this.json(r));
+  }
+
+  private signedPost(path: string, payload: unknown) {
+    return this.signed("POST", path, payload);
+  }
+
+  /** Webhooks: Earmark POSTs to `url` when a drive is paid, fills or closes. Leave drive out for every drive this agent opens. */
+  addWebhook(a: { url: string; drive?: string; events?: string[] }) {
+    return this.signedPost("/api/agent/hooks", a);
+  }
+
+  listWebhooks() {
+    return this.signed("GET", "/api/agent/hooks");
+  }
+
+  removeWebhook(id: string) {
+    return this.signed("DELETE", `/api/agent/hooks/${encodeURIComponent(id)}`);
+  }
+
+  testWebhook(id: string, drive?: string) {
+    return this.signedPost(`/api/agent/hooks/${encodeURIComponent(id)}/test`, drive ? { drive } : {});
   }
 
   drive(code: string) {

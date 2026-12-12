@@ -3,6 +3,7 @@ import { account } from "./chain.js";
 import { startBot } from "./bot.js";
 import { startServer } from "./server.js";
 import { startWatcher } from "./watcher.js";
+import { startHookDelivery } from "./webhooks.js";
 import { startScheduler } from "./scheduler.js";
 import { startX402Sweeper } from "./x402.js";
 import { resumeCorridor } from "./corridorService.js";
@@ -40,6 +41,7 @@ if (env.EARMARK_ADDRESS) {
   startStandingOrder();
   startRepeats();
   startOrders();
+  startHookDelivery();
 } else {
   console.log("EARMARK_ADDRESS not set; chain watcher and x402 forwarding disabled");
 }
