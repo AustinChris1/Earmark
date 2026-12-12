@@ -4,7 +4,7 @@
 
 **A group chat collects money for one bill, and the money can only go to the wallet the group locked in.**
 
-Live on Celo mainnet. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, and an AI agent can settle a share over x402.
+Live on Celo mainnet, with drives on Base, Arbitrum and Polygon too. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, and an AI agent can settle a share over x402.
 
 ![Earmark: money that carries its destination](docs/images/r-hero.jpg)
 

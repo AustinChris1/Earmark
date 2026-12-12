@@ -2,7 +2,10 @@
 
 What is built, what is next, and what Earmark depends on. Honest about the difference: everything under "Next" and "Later" is a plan, not a promise. Last updated 12 December 2026.
 
-## Built and live on Celo mainnet
+## Built and live
+
+On Celo mainnet unless it says otherwise.
+
 
 - Collections locked to a destination the contract will not let anyone change.
 - Paying in another currency. Earmark swaps on Textile FX, and the payee only ever receives the coin the collection named.
@@ -16,7 +19,9 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault paying Earmark's buy calls under the owner's card limits, and sign-in from `/signin`. Earmark never holds the vault's key or the password.
 - Monthly collections: a drive opens again on the same day every month, with the same coin, destination and shares, and a bill priced again by AbaPay. Set up from Telegram or by the opening wallet on the website; only whoever set it up can pause or stop it.
-- Earmark for other agents: a registered Self agent opens drives and bill drives over HTTP without holding gas (5 a day per agent), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other MCP clients.
+- Earmark for other agents: a registered Self agent opens drives and bill drives over HTTP without holding gas (5 a day per agent), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other MCP clients (`npx -y earmark-chat-mcp`).
+- Drives on Base, Arbitrum and Polygon as well as Celo, since 12 December 2026. Each chain has its own copy of the contract, verified on Sourcify; the new copies also check that the whole amount arrived (see [Architecture](architecture.md)). Off Celo a drive collects dollars (USDC; USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. Bills, paying in another currency, x402 and standing orders stay on Celo. The bot and the website ask which network; agents pass `chain`. No drive has been opened on the new chains yet. Code: [`agent/src/chains.ts`](../agent/src/chains.ts).
+- Standing orders for everyone, switched on 12 December 2026 (details under Next). No member has run one on mainnet yet.
 
 ## What Earmark depends on
 
@@ -24,7 +29,8 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 |---|---|---|
 | **AbaPay** | Every bill: top-ups and Nigerian electricity | No bill can be paid. Collections and refunds still work, and a bill that cannot be delivered refunds everyone |
 | **Textile FX** | Swaps between currencies | Pay in the collection's own coin |
-| **Celo** | The contract and every payment | Everything stops |
+| **Celo** | The contract and every Celo payment, and everything that runs only there | Celo drives, bills, swaps, x402 and standing orders stop. Drives on Base, Arbitrum and Polygon keep working |
+| **Base, Arbitrum, Polygon** | Drives opened on that chain | Only that chain's drives stop |
 | **Ripio** | Buying and cashing out local money | Links only; Earmark never holds the money |
 | **buy** | Reading a typed sentence, backup node | Falls back to Earmark's own key and nodes |
 | **Self Agent ID** | Who may pay the thrift seat | The seat answers 503 and takes no payment. Unsigned drive payments still go through; a signed one gets 503 until the check is back |
@@ -37,13 +43,11 @@ AbaPay is the single point of failure worth naming. It has already happened once
 
 ## Next
 
-**Standing orders for everyone: built, not switched on yet.** Any member of a monthly collection can have their share paid from a wallet of their own: 🤖 in /monthly, or "Pay my share automatically" on the drive page. They make an Altana wallet behind a passkey and grant Earmark one session key that can only transfer the collection's coin (USD₮ or USDC), capped per calendar month on chain, for 12 months. Each month Earmark moves the share to its agent and contributes it to the drive, credited to the member; if the drive cannot take it, it goes back. Earmark keeps one key per order, encrypted, and wipes it on stop; the member can also remove it from the wallet with their passkey, pause or stop from the chat or the page, see every payment, and move their money out at any time. It turns on when `ORDER_KEY_SECRET` is set. Two things to know: a new wallet's first key pays Altana's registration fee in CELO (the page quotes it live), and no member has run it on mainnet yet.
+**Standing orders for everyone: switched on, waiting for its first member.** Any member of a monthly collection can have their share paid from a wallet of their own: 🤖 in /monthly, or "Pay my share automatically" on the drive page. They make an Altana wallet behind a passkey and grant Earmark one session key that can only transfer the collection's coin (USD₮ or USDC), capped per calendar month on chain, for 12 months. Each month Earmark moves the share to its agent and contributes it to the drive, credited to the member; if the drive cannot take it, it goes back. Earmark keeps one key per order, encrypted, and wipes it on stop; the member can also remove it from the wallet with their passkey, pause or stop from the chat or the page, see every payment, and move their money out at any time. It is on because `ORDER_KEY_SECRET` is set. Two things to know: a new wallet's first key pays Altana's registration fee in CELO (the page quotes it live), and no member has run it on mainnet yet.
 
 **A second source for top-ups: built, not switched on yet.** AbaPay stays first for every bill and the only source for electricity. When AbaPay cannot deliver a phone top-up (Nigerian airtime, or a top-up abroad) and the group's money is provably still in Earmark's wallet, Earmark tries Bitrefill before refunding anyone: the same network, matched by name and refused when there is doubt, for exactly the face value the group collected, never a bigger package. If AbaPay still holds the money, nothing is bought a second time; Earmark waits for AbaPay's refund as before. It runs only with `BITREFILL_SPEND=1`, a Bitrefill key and a dollar balance at Bitrefill, none of which exist yet. Code: [`agent/src/topups.ts`](../agent/src/topups.ts).
 
 [Bitrefill](https://www.bitrefill.com) is the likely second: mobile refills in 180+ countries, payable by an agent. Its agent catalogue is top-ups, gift cards and eSIMs, so it does not replace AbaPay for utility bills. It settles in USDC on Base, Arbitrum or Polygon, not on Celo, so Earmark pays from a dollar balance held at Bitrefill, topped up from one of those, and the drive's money on Celo covers what that balance spent. **Collections, locked destinations and swaps stay on Celo.** This is a bill being paid elsewhere, not Earmark moving house.
-
-**Earmark on more than one chain: live on Base, Arbitrum and Polygon.** Drives run on Base, Arbitrum and Polygon as well as Celo. All three contracts were deployed on 12 December 2026 and verified on Sourcify. No drive has been opened on any of them yet. Bills, corridor swaps, x402 and standing orders stay on Celo. Each chain gets its own copy of the contract (the new copies also check what actually arrived, see [Architecture](architecture.md)), its own watcher, and a block of drive numbers so a drive code says which chain it is on. The bot and the website ask which network only when there is more than one; agents pass `chain` to the API. Off Celo a drive collects dollars (USDC; USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. Bills, paying in another currency, x402 and standing orders stay on Celo. To switch a chain on: fund the agent's wallet with a little of that chain's gas coin, run `pnpm --filter @earmark/contracts deploy:base`, and set the two lines it prints. Code: [`agent/src/chains.ts`](../agent/src/chains.ts).
 
 **Fewer ways for a bill to be stuck.** Every failure path ends in a refund, and a top-up AbaPay cannot deliver can now go to the second source instead (above). What still waits is a bill AbaPay took the money for and did not deliver: Earmark pays people back only once AbaPay's refund arrives, so it never pays them out of other drives' money. That wait should get shorter.
 
@@ -53,7 +57,7 @@ Nothing below is built, and none of it has a date.
 
 ### Also wanted
 
-- **More chains, and more on them.** Optimism next to Base, Arbitrum and Polygon. Paying in another currency off Celo once there is liquidity to swap against, and gas paid in the coin you hold where a chain supports it.
+- **More chains, and more on them.** Optimism next. Paying in another currency off Celo once there is liquidity to swap against, and gas paid in the coin you hold where a chain supports it.
 
 - **Organisations.** One organiser, many payers: schools collecting fees, residents' associations collecting service charges, savings groups.
 
