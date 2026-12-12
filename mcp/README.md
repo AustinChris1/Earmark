@@ -1,0 +1,51 @@
+# Earmark MCP server
+
+Use [Earmark](https://earmark.chat) from Claude, Cursor or any MCP client. An Earmark drive is a group collection on Celo whose money can only go to one destination, locked on chain when the drive opens.
+
+## Tools
+
+| Tool | What it does | Needs |
+|---|---|---|
+| `get_drive` | Read a drive: coin, locked destination, target, raised, payments, any bill or monthly repeat | nothing |
+| `bill_options` | Nigerian electricity and airtime providers, and phone top-ups in 140+ countries | nothing |
+| `quote_bill` | AbaPay's live price for a bill and the drive target. Nothing is paid | nothing |
+| `open_drive` | Open a drive locked to a wallet. Earmark pays the gas | `SELF_AGENT_KEY` |
+| `open_bill_drive` | Open a drive for a bill. When it is full, Earmark pays the bill and refunds anything unused | `SELF_AGENT_KEY` |
+| `pay_drive` | Pay into a drive over x402 on Celo. Spends real money from the payer wallet | `X402_PAYER_KEY` |
+
+## Keys
+
+- `SELF_AGENT_KEY`: the private key of an agent registered with [Self Agent ID](https://app.ai.self.xyz). Earmark verifies it on Celo before opening anything. Each agent can open 5 drives a day.
+- `X402_PAYER_KEY`: a Celo wallet holding the drive's coin (USD₮, USDC or USA₮). It needs no CELO for gas. When both keys are set, the payment is recorded as the Self agent's, and both keys must be the same wallet.
+- `EARMARK_URL`: defaults to `https://earmark.chat`.
+
+Reading and quoting work with no keys.
+
+## Run it
+
+```bash
+git clone https://github.com/AustinChris1/Earmark && cd Earmark/mcp
+pnpm install && pnpm build
+```
+
+Claude Desktop (`claude_desktop_config.json`) or any client that takes a command:
+
+```json
+{
+  "mcpServers": {
+    "earmark": {
+      "command": "node",
+      "args": ["/path/to/Earmark/mcp/dist/index.js"],
+      "env": { "SELF_AGENT_KEY": "0x…", "X402_PAYER_KEY": "0x…" }
+    }
+  }
+}
+```
+
+Claude Code: `claude mcp add earmark -- node /path/to/Earmark/mcp/dist/index.js`
+
+Leave out a key you don't need. Without `X402_PAYER_KEY` the server cannot spend anything.
+
+## The HTTP API underneath
+
+The same routes are open to any agent: [`/api/openapi.json`](https://earmark.chat/api/openapi.json) and [`/llms.txt`](https://earmark.chat/llms.txt).

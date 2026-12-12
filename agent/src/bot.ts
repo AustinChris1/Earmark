@@ -1352,6 +1352,15 @@ export function startBot(): Bot | null {
   if (!env.TELEGRAM_BOT_TOKEN) return null;
   bot = new Bot(env.TELEGRAM_BOT_TOKEN);
   registerHandlers(bot);
+  // Drives opened from the website ("web") or by another agent ("agent:<id>") have no Telegram chat.
+  // Anything the bot would post about them is dropped here, once, instead of failing in every notifier.
+  bot.api.config.use((prev, method, payload, signal) => {
+    const chat = (payload as { chat_id?: unknown } | undefined)?.chat_id;
+    if (typeof chat === "string" && !/^(-?\d+|@\w+)$/.test(chat)) {
+      return Promise.resolve({ ok: true, result: { message_id: 0, date: 0, chat: { id: 0, type: "private" } } } as never);
+    }
+    return prev(method, payload, signal);
+  });
   onBillSettled(announceBill);
   onDirectNote(announceDirect);
   onAutopayNote(async (chat, html, withStop) => {

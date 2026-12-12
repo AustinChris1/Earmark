@@ -1,0 +1,5 @@
+# Published on its own as @earmark/mcp, so it is not part of the repo's workspace.
+packages:
+  - .
+allowBuilds:
+  esbuild: true

@@ -47,6 +47,38 @@ async function verifierFor(): Promise<Verifier> {
   return building;
 }
 
+/**
+ * Verifies a request signed by a Self agent, body included, for routes that act on its behalf.
+ * Throws with a status: 401 for no or bad signature, 503 when the verifier cannot be reached.
+ */
+export async function verifySelfRequest(req: {
+  header: (name: string) => string | undefined;
+  method: string;
+  originalUrl: string;
+  rawBody?: Buffer;
+}): Promise<{ agentId: number; agentAddress: string }> {
+  const signature = req.header("x-self-agent-signature");
+  const timestamp = req.header("x-self-agent-timestamp");
+  if (!signature || !timestamp) throw Object.assign(new Error("Sign the request with your Self Agent ID."), { status: 401 });
+  let result: Verified;
+  try {
+    result = await (await verifierFor()).verify({
+      signature,
+      timestamp,
+      method: req.method,
+      url: req.originalUrl,
+      body: req.rawBody?.length ? req.rawBody.toString("utf8") : undefined,
+    });
+  } catch (e) {
+    console.error("self agent verify:", (e as Error).message);
+    throw Object.assign(new Error("Self Agent ID verifier is not available."), { status: 503 });
+  }
+  if (!result.valid || result.agentId <= 0n || !result.agentAddress) {
+    throw Object.assign(new Error(`Self Agent ID did not verify: ${result.error ?? "not a registered agent"}.`), { status: 401 });
+  }
+  return { agentId: Number(result.agentId), agentAddress: result.agentAddress };
+}
+
 function hasAgentHeaders(req: { header: (name: string) => string | undefined }): boolean {
   return ["x-self-agent-signature", "x-self-agent-key", "x-self-agent-keytype"].some((name) => req.header(name));
 }

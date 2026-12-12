@@ -15,6 +15,8 @@ import { loadRound, roundGuard, roundPublic } from "./roundService.js";
 import { linkHandler, nonceHandler, sessionHandler, statusHandler } from "./verify.js";
 import { isTestDrive, pickFeatured } from "./featured.js";
 import { nextOpening, repeatFromWallet, stopFromWallet } from "./recurring.js";
+import { openBillDriveHandler, openDriveHandler } from "./agentApi.js";
+import { llmsTxt, openapi } from "./openapi.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
 import { failedBuyCalls, getBill, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
 import { buyEnabled, buyPausedUntil } from "./buy.js";
@@ -413,6 +415,12 @@ app.post("/api/drive/:id/receipt", async (req, res) => {
     res.status(400).json({ error: (e as Error).message });
   }
 });
+
+// Earmark for other agents: a machine-readable description, and opening drives for verified Self agents.
+app.get("/api/openapi.json", (_req, res) => res.json(openapi(env.PUBLIC_URL)));
+app.get("/llms.txt", (_req, res) => res.type("text/plain").send(llmsTxt(env.PUBLIC_URL)));
+app.post("/api/agent/drives", openDriveHandler);
+app.post("/api/agent/bill-drives", openBillDriveHandler);
 
 // Monthly collections set up from the website: the wallet that opened the drive signs.
 app.post("/api/drive/:id/repeat", async (req, res) => {

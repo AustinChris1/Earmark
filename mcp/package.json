@@ -1,0 +1,33 @@
+{
+  "name": "@earmark/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Earmark: read, open and pay group payment drives on Celo whose destination is locked on chain.",
+  "type": "module",
+  "bin": {
+    "earmark-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@selfxyz/agent-sdk": "^0.3.1",
+    "@x402/core": "^2.34.0",
+    "@x402/evm": "^2.34.0",
+    "viem": "^2.58.13",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

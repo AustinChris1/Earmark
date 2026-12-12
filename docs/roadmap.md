@@ -16,6 +16,7 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault paying Earmark's buy calls under the owner's card limits, and sign-in from `/signin`. Earmark never holds the vault's key or the password.
 - Monthly collections: a drive opens again on the same day every month, with the same coin, destination and shares, and a bill priced again by AbaPay. Set up from Telegram or by the opening wallet on the website; only whoever set it up can pause or stop it.
+- Earmark for other agents: a registered Self agent opens drives and bill drives over HTTP without holding gas (5 a day per agent), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other MCP clients.
 
 ## What Earmark depends on
 

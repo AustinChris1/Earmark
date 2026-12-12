@@ -1,0 +1,153 @@
+import type { Request, RequestHandler } from "express";
+import { getAddress, isAddress, parseUnits, zeroAddress, type Address } from "viem";
+import { verifySelfRequest } from "./agentGate.js";
+import { billRow, BILL_COINS, checkBillInput, priceBill, priceIntlBill, type BillCoin } from "./billService.js";
+import { account, createDriveOnchain } from "./chain.js";
+import { env, tokenBySymbol, TOKENS } from "./config.js";
+import { getMeta, insertBill, insertDrive, setMeta } from "./db.js";
+import { driveCode } from "./driveCode.js";
+
+/**
+ * Earmark for other agents. A registered Self agent can open a drive, or a bill drive, with one signed
+ * request and no gas of its own: Earmark opens it on Celo and pays the gas. The drive is the same
+ * contract every person's drive is: the destination is locked when it opens, and nobody can move it.
+ *
+ * Opening costs Earmark gas, so it is limited per agent and in total per day, and only a verified
+ * Self agent may do it. Reading a drive and paying one over x402 need no identity at all.
+ */
+
+export const LIMITS = { perAgentPerDay: 5, allPerDay: 50, maxUsd: 5_000 };
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Counts one opening against the agent's and the day's limit, or throws when either is used up. */
+export async function takeSlot(agentId: number): Promise<void> {
+  const day = today();
+  const mineKey = `agentapi:${day}:${agentId}`;
+  const allKey = `agentapi:${day}:all`;
+  const mine = Number((await getMeta(mineKey)) ?? 0);
+  const all = Number((await getMeta(allKey)) ?? 0);
+  if (mine >= LIMITS.perAgentPerDay) throw Object.assign(new Error(`An agent may open ${LIMITS.perAgentPerDay} drives a day. Try again tomorrow.`), { status: 429 });
+  if (all >= LIMITS.allPerDay) throw Object.assign(new Error("Earmark has opened as many agent drives as it will today. Try again tomorrow."), { status: 429 });
+  await setMeta(mineKey, String(mine + 1));
+  await setMeta(allKey, String(all + 1));
+}
+
+export type DriveRequest = { coin: string; destination: string; amount: string; label: string };
+
+/** Checks an open-a-drive request without touching the chain. Exported for tests. */
+export function checkDriveRequest(b: Partial<DriveRequest>) {
+  const list = Object.values(TOKENS);
+  const token = list.find((t) => t.symbol.toLowerCase() === String(b.coin ?? "").toLowerCase());
+  if (!token) throw new Error(`Name a coin Earmark offers: ${list.map((t) => t.symbol).join(", ")}.`);
+  if (!b.destination || !isAddress(b.destination) || b.destination.toLowerCase() === zeroAddress) {
+    throw new Error("Give the wallet the money is locked to, as a 0x address.");
+  }
+  const destination = getAddress(b.destination);
+  if (destination.toLowerCase() === account.address.toLowerCase()) {
+    throw new Error("A drive that pays Earmark's own wallet needs a bill behind it. Use /api/agent/bill-drives.");
+  }
+  const label = String(b.label ?? "").trim();
+  if (label.length < 3 || label.length > 80) throw new Error("Give the drive a label of 3 to 80 characters.");
+  let target: bigint;
+  try {
+    target = parseUnits(String(b.amount ?? ""), token.decimals);
+  } catch {
+    throw new Error("Give the amount in the coin, like \"25\" or \"12.50\".");
+  }
+  if (target <= 0n) throw new Error("The amount must be more than zero.");
+  // Stablecoins only, so a coin's units are close to a dollar or a local currency; cap the dollar ones.
+  if (["USDT", "USDC", "USAT"].includes(token.symbol) && target > parseUnits(String(LIMITS.maxUsd), token.decimals)) {
+    throw new Error(`An agent may open a drive of up to ${LIMITS.maxUsd} ${token.symbol}.`);
+  }
+  return { token, destination, label, target };
+}
+
+function links(id: number) {
+  const code = driveCode(id);
+  return {
+    id,
+    code,
+    page: `${env.PUBLIC_URL}/d/${code}`,
+    api: `${env.PUBLIC_URL}/api/drive/${code}`,
+    pay: `${env.PUBLIC_URL}/x402/drive/${code}?amt=<amount>&name=<name>`,
+  };
+}
+
+function fail(res: Parameters<RequestHandler>[1], e: unknown) {
+  const status = (e as { status?: number }).status ?? 400;
+  res.status(status).json({ error: (e as Error).message });
+}
+
+export const openDriveHandler: RequestHandler = async (req, res) => {
+  try {
+    const agent = await verifySelfRequest(req as Request & { rawBody?: Buffer });
+    const d = checkDriveRequest((req.body ?? {}) as Partial<DriveRequest>);
+    await takeSlot(agent.agentId);
+    const { id, hash } = await createDriveOnchain({ token: d.token.address, destination: d.destination, target: d.target, deadline: 0n, label: d.label });
+    await insertDrive({
+      id: Number(id),
+      chat_id: `agent:${agent.agentId}`,
+      label: d.label,
+      token: d.token.address,
+      destination: d.destination,
+      target: d.target.toString(),
+      deadline: 0,
+      collector_tg: null,
+      collector_name: `Self agent ${agent.agentId}`,
+      created_tx: hash,
+    });
+    res.json({ ...links(Number(id)), tx: hash, coin: d.token.symbol, destination: d.destination, target: d.target.toString(), openedFor: `Self agent ${agent.agentId}` });
+  } catch (e) {
+    fail(res, e);
+  }
+};
+
+export type BillDriveRequest =
+  | { coin: string; provider: string; number: string; naira: number }
+  | { coin: string; country: string; operator: string; plan: string; number: string };
+
+export const openBillDriveHandler: RequestHandler = async (req, res) => {
+  try {
+    const agent = await verifySelfRequest(req as Request & { rawBody?: Buffer });
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const coin = BILL_COINS.find((c) => c === String(b.coin ?? "USDT").toUpperCase()) as BillCoin | undefined;
+    if (!coin) throw new Error("A bill drive collects USAT or USDT.");
+    const q = b.country
+      ? await priceIntlBill(String(b.country), String(b.operator ?? ""), String(b.plan ?? ""), String(b.number ?? ""), coin)
+      : await (async () => {
+          const input = checkBillInput(String(b.provider ?? ""), String(b.number ?? ""), Number(b.naira));
+          if (!input.ok) throw new Error(input.error);
+          return priceBill(input.provider, input.number, Number(b.naira), coin);
+        })();
+    await takeSlot(agent.agentId);
+    const token = tokenBySymbol(coin)!;
+    const destination = account.address as Address;
+    const { id, hash } = await createDriveOnchain({ token: token.address, destination, target: q.target, deadline: 0n, label: q.label });
+    const driveId = Number(id);
+    await insertDrive({
+      id: driveId,
+      chat_id: `agent:${agent.agentId}`,
+      label: q.label,
+      token: token.address,
+      destination,
+      target: q.target.toString(),
+      deadline: 0,
+      collector_tg: null,
+      collector_name: `Self agent ${agent.agentId}`,
+      created_tx: hash,
+    });
+    await insertBill(billRow(driveId, q.bill, q.quoted, coin));
+    res.json({
+      ...links(driveId),
+      tx: hash,
+      coin,
+      target: q.target.toString(),
+      bill: q.label,
+      note: "When the drive is full Earmark pays the bill through AbaPay. Unused money goes back to whoever paid; if the bill cannot be paid, everyone is refunded.",
+      openedFor: `Self agent ${agent.agentId}`,
+    });
+  } catch (e) {
+    fail(res, e);
+  }
+};
