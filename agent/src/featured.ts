@@ -13,7 +13,12 @@ export function isTestDrive(d: { label: string; destination: string }) {
   return /throwaway|wiring test|^test$|^tmp$/i.test(d.label.trim());
 }
 
-/** Open, named obligation. Never the 0xdead wiring test or a two-letter label like "os". */
+/** A drive the owner's standing order opened for one person, labelled "<name>'s naira, <day>". Private, never shown off. */
+export function isStandingOrderDrive(d: { label: string }) {
+  return /'s naira, \d{4}-\d{2}-\d{2}$/.test(d.label.trim());
+}
+
+/** Open, named obligation. Never the 0xdead wiring test, a two-letter label like "os", or a standing order's drive. */
 export function pickFeatured<T extends { label: string; destination: string; closed: boolean }>(drives: T[]): T | null {
-  return drives.find((d) => !d.closed && !isThrowawayDrive(d)) ?? null;
+  return drives.find((d) => !d.closed && !isThrowawayDrive(d) && !isStandingOrderDrive(d)) ?? null;
 }

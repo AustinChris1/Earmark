@@ -25,3 +25,11 @@ test("a two-letter label like os is not featured", () => {
   ]);
   assert.equal(featured, null);
 });
+
+test("a standing order's drive is never the featured drive", () => {
+  const featured = pickFeatured([
+    { id: 9, label: "Someone's naira, 2026-12-06", destination: live, closed: false },
+    { id: 8, label: "Term 1 fees", destination: live, closed: false },
+  ]);
+  assert.equal(featured?.id, 8);
+});
