@@ -37,6 +37,7 @@ test("a standing order's drive is never the featured drive", () => {
 test("a drive we opened as a test is never the featured drive, but a contest is", () => {
   const featured = pickFeatured([
     { id: 45, label: "Agent test: OneSeat", destination: live, closed: false },
+    { id: 32, label: "Testing app fee", destination: live, closed: false },
     { id: 44, label: "Contest prize pool", destination: live, closed: false },
   ]);
   assert.equal(featured?.id, 44);
