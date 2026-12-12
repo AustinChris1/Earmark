@@ -667,7 +667,7 @@ function Chains({ chains }: { chains: ChainInfo[] | null }) {
             chain, from the wallet they already hold dollars in.
           </p>
           <p className="mt-4 max-w-md text-[13px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-            Bills, paying in your own money, x402 and shares that pay themselves run on Celo.
+            Airtime, data and gift cards work on every chain. Bills, paying in your own money, x402 and shares that pay themselves run on Celo.
           </p>
         </div>
         <ul className="border-t" style={{ borderColor: "var(--line)" }}>
@@ -684,6 +684,13 @@ function Chains({ chains }: { chains: ChainInfo[] | null }) {
                       Bills · swaps · x402
                     </span>
                   )}
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    style={{ background: "var(--bg-sunken)", color: "var(--text)" }}
+                  >
+                    <Gift className="h-3 w-3" aria-hidden />
+                    Airtime · gift cards
+                  </span>
                   <a
                     href={`https://repo.sourcify.dev/${c.id}/${c.earmark}`}
                     target="_blank"
