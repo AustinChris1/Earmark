@@ -1,7 +1,11 @@
-import { parseUnits, type Address } from "viem";
+import { erc20Abi, parseUnits, type Address, type Hex } from "viem";
 import type { Bill, BillResult } from "./abapay.js";
 import * as bitrefill from "./bitrefill.js";
+import { account, chain, clientsFor, walletClient } from "./chain.js";
+import { liveChain, tokenOn } from "./chains.js";
 import { env } from "./config.js";
+import { getMeta, setMeta } from "./db.js";
+import * as relay from "./relay.js";
 
 /**
  * Where a phone top-up can be bought. AbaPay is first for every bill and the only source for
@@ -9,10 +13,9 @@ import { env } from "./config.js";
  * wallet, a second source is tried before anyone is refunded, so a bill is less often stuck on one
  * provider being down or out of stock.
  *
- * Bitrefill is the second source. It is paid from a prepaid dollar balance held with Bitrefill, not
- * from the drive: the drive's money stays in Earmark's wallet and covers what the balance spent, and
- * what the group paid over the price goes back to them as usual. It runs only when BITREFILL_SPEND=1,
- * a key is set and the balance is in dollars, and only for the exact face value the group collected.
+ * Bitrefill is the second source. It takes no payment on Celo, so the cost is bridged to Base and
+ * paid there in the same minute (see bitrefillSource). It runs only when BITREFILL_SPEND=1, a key is
+ * set and the account bills in dollars, and only for the exact face value the group collected.
  */
 
 /** What lands on the phone, in the operator's own money: the same thing whichever source sells it. */
@@ -68,16 +71,105 @@ export type SecondSource = {
 
 let cachedCurrency: { at: number; currency: string } | null = null;
 
+/**
+ * Bitrefill is paid on Base, because it takes no payment on Celo. The cost is bridged from the
+ * agent's Celo wallet (where the group's money is) to the agent's own wallet on Base through Relay,
+ * which takes about a second, and Bitrefill's invoice is paid from there. Nothing is prepaid.
+ *
+ * Once the bridge is sent the pool is no longer whole on Celo, so from then on nothing is refunded
+ * from Celo until the money is provably back. Each step is recorded under `bitrefill_pay:<invoice>`
+ * so the bill sweeper can carry it on after a restart:
+ *
+ *   bridging   the cost is on its way to Base          → paid, or back to Celo if Relay refunds it
+ *   paid       Bitrefill has it and is delivering       → done, or refunding if it fails
+ *   refunding  waiting for Bitrefill's refund on Base   → returning
+ *   returning  bridging the refund back to Celo         → everyone is paid back, less bridge fees
+ */
+export type PayState = {
+  stage: "bridging" | "paid" | "refunding" | "returning" | "done" | "void";
+  invoice: string;
+  /** USDC on Base that Bitrefill asked for, in smallest units. */
+  amount: string;
+  payTo: Address;
+  /** What left the pool on Celo for the bridge, in the drive coin's smallest units. */
+  cost: string;
+  coin: Address;
+  relay: Hex;
+  deposit?: Hex;
+  payTx?: Hex;
+  backRelay?: Hex;
+  /** What the return bridge lands on Celo, in the drive coin's smallest units. */
+  back?: string;
+};
+
+const stateKey = (invoice: string) => `bitrefill_pay:${invoice}`;
+async function save(st: PayState) {
+  await setMeta(stateKey(st.invoice), JSON.stringify(st));
+}
+export async function payState(invoice: string): Promise<PayState | null> {
+  const raw = await getMeta(stateKey(invoice));
+  return raw ? (JSON.parse(raw) as PayState) : null;
+}
+
+function baseUsdc() {
+  const base = liveChain("base");
+  const usdc = base && tokenOn(base, "USDC");
+  if (!base || !usdc) throw new Error("Earmark is not live on Base, where Bitrefill is paid.");
+  return { base, usdc };
+}
+
+/** Bitrefill's price, checked against the quote it came from. Exported for tests. */
+export function checkInvoicePrice(price: number, quoted: number): bigint {
+  // The docs do not say whether a USDC price is whole dollars or smallest units. A price far from the
+  // quote is refused rather than guessed at, before anything is sent.
+  if (price < quoted * 0.97 || price > quoted * 1.06 + 0.05) {
+    throw new Error(`Bitrefill asked for ${price} USDC where about ${quoted} was quoted.`);
+  }
+  return parseUnits(price.toFixed(6), 6);
+}
+
+async function payInvoice(st: PayState): Promise<PayState> {
+  const { base, usdc } = baseUsdc();
+  const c = clientsFor(base);
+  const hash = await c.wallet.writeContract({
+    address: usdc.address,
+    abi: erc20Abi,
+    functionName: "transfer",
+    args: [st.payTo, BigInt(st.amount)],
+    chain: base.viem,
+    account,
+  } as never);
+  st = { ...st, stage: "paid", payTx: hash };
+  // Recorded before waiting, so a crash can never pay the invoice twice.
+  await save(st);
+  await c.pub.waitForTransactionReceipt({ hash });
+  return st;
+}
+
+const resultFor = (st: PayState, coin: Address, status: "SUCCESS" | "PROCESSING"): BillResult => ({
+  ok: status === "SUCCESS",
+  status,
+  purchasedCode: null,
+  units: null,
+  settleTx: st.payTx ?? st.deposit ?? null,
+  requestId: `bitrefill:${st.invoice}`,
+  quote: { asset: coin, amount: BigInt(st.cost), payTo: st.payTo },
+  authorization: null,
+});
+
 export const bitrefillSource: SecondSource = {
   name: "Bitrefill",
   async unavailable() {
     if (env.BITREFILL_SPEND !== "1") return "Bitrefill spending is off.";
     if (!bitrefill.enabled()) return "No Bitrefill key is set.";
+    const { base } = baseUsdc();
     if (!cachedCurrency || Date.now() - cachedCurrency.at > 10 * 60_000) {
       cachedCurrency = { at: Date.now(), currency: (await bitrefill.balance()).currency };
     }
     // Prices come in the account's billing currency. Only a dollar account can be compared with a dollar drive.
     if (cachedCurrency.currency.toUpperCase() !== "USD") return `The Bitrefill account bills in ${cachedCurrency.currency}, not dollars.`;
+    // Paying the invoice on Base costs a little ETH there.
+    if ((await clientsFor(base).pub.getBalance({ address: account.address })) < parseUnits("0.00003", 18)) return "The agent has no ETH on Base for gas.";
     return null;
   },
   async buy(target, coin, max) {
@@ -88,28 +180,73 @@ export const bitrefillSource: SecondSource = {
     const q = bitrefill.priceFor(op, target.value);
     // A bigger package would put more on the phone than the group agreed and cost more than it collected for.
     if (q.value !== target.value) throw new Error(`Bitrefill does not sell exactly ${target.value} ${target.currency} on ${op.name}.`);
-    const cost = parseUnits((Math.ceil(q.price * 100) / 100).toFixed(2), coin.decimals);
-    if (cost > max) throw new Error(`Bitrefill's price is more than the drive collected.`);
-    const bal = await bitrefill.balance();
-    if (bal.balance < q.price) throw new Error("The Bitrefill balance is too low.");
+    if (parseUnits((Math.ceil(q.price * 100) / 100).toFixed(2), coin.decimals) > max) throw new Error(`Bitrefill's price is more than the drive collected.`);
 
-    const inv = await bitrefill.order(q, target.phone, "balance");
-    const final = await settle(inv.id);
-    const base = { purchasedCode: null, units: null, settleTx: null, requestId: `bitrefill:${inv.id}`, quote: { asset: coin.address, amount: cost, payTo: coin.address }, authorization: null };
-    if (final === "delivered") return { ...base, ok: true, status: "SUCCESS" };
-    if (final === "failed") return { ...base, ok: false, status: "FAILED" };
-    return { ...base, ok: false, status: "PROCESSING" };
+    const { base, usdc } = baseUsdc();
+    const inv = await bitrefill.order(q, target.phone, "usdc_base", account.address);
+    const pay = bitrefill.paymentOf(inv);
+    const amount = checkInvoicePrice(pay.price, q.price);
+    const rq = await relay.quote({ fromChain: chain.id, toChain: base.viem.id, fromToken: coin.address, toToken: usdc.address, amount, trade: "EXACT_OUTPUT" });
+    if (rq.amountIn > max) throw new Error("Bitrefill's price and the bridge together cost more than the drive collected.");
+    // A dollar to a dollar should cost cents; anything more is a bad quote, not a fee worth paying.
+    if (rq.amountIn > (amount * 103n) / 100n + parseUnits("0.10", coin.decimals)) throw new Error("The bridge to Base costs too much right now.");
+
+    let st: PayState = { stage: "bridging", invoice: inv.id, amount: amount.toString(), payTo: pay.address, cost: rq.amountIn.toString(), coin: coin.address, relay: rq.requestId };
+    await save(st);
+    try {
+      await relay.send(rq, walletClient as never, async (hash) => {
+        st = { ...st, deposit: hash };
+        await save(st);
+      });
+    } catch (e) {
+      // Before the deposit, or with the deposit reverted, nothing left Celo and the group can be paid back.
+      if (!st.deposit || e instanceof relay.RelayError) {
+        await save({ ...st, stage: "void" });
+        throw e;
+      }
+      return resultFor(st, coin.address, "PROCESSING");
+    }
+
+    // From here the money has left Celo. Nothing below may throw back to the caller, which would pay the
+    // group back from Celo; whatever goes wrong is left recorded for the bill sweeper to carry on.
+    const landed = await relay.settle(rq.requestId);
+    if (landed === "refunded") {
+      await save({ ...st, stage: "void" });
+      throw new Error("The bridge to Base was refunded by Relay.");
+    }
+    if (landed === "pending") return resultFor(st, coin.address, "PROCESSING");
+    try {
+      st = await payInvoice(st);
+      const final = await settle(inv.id);
+      if (final === "delivered") {
+        await save({ ...st, stage: "done" });
+        return resultFor(st, coin.address, "SUCCESS");
+      }
+      if (final === "failed") await save({ ...st, stage: "refunding" });
+    } catch (e) {
+      console.error(`bitrefill ${inv.id}: left for the sweeper:`, (e as Error).message);
+    }
+    // Paid or about to be, not delivered: never refunded from Celo now, because the money is on Base.
+    return resultFor(st, coin.address, "PROCESSING");
   },
 };
 
+const FAILED = new Set(["failed", "refunded", "blocked", "denied", "payment_error", "expired", "cancelled", "canceled"]);
+const DONE = new Set(["delivered", "complete", "completed", "success"]);
+
 /** Where a Bitrefill invoice stands. Exported for tests. */
 export function invoicePhase(inv: Pick<bitrefill.Invoice, "status" | "orders">): "delivered" | "failed" | "pending" {
-  const all = [inv.status, ...(inv.orders ?? []).map((o) => o.status)].map((s) => String(s ?? "").toLowerCase());
-  if (all.some((s) => /fail|error|expired|cancel|refund|denied/.test(s))) return "failed";
+  const status = String(inv.status ?? "").toLowerCase();
   const orders = (inv.orders ?? []).map((o) => String(o.status ?? "").toLowerCase());
-  if (orders.length && orders.every((s) => /deliver|complete|success|sent/.test(s))) return "delivered";
-  if (!orders.length && /complete|delivered/.test(String(inv.status).toLowerCase())) return "delivered";
+  if (FAILED.has(status) || orders.some((s) => FAILED.has(s))) return "failed";
+  if (orders.length && orders.every((s) => DONE.has(s))) return "delivered";
+  if (!orders.length && DONE.has(status)) return "delivered";
   return "pending";
+}
+
+/** Bitrefill says it gave the money back. Exported for tests. */
+export function invoiceRefunded(inv: Pick<bitrefill.Invoice, "status" | "orders">): boolean {
+  return [inv.status, ...(inv.orders ?? []).map((o) => o.status)].some((s) => String(s ?? "").toLowerCase() === "refunded");
 }
 
 /** Waits up to a minute for the top-up to land; the bill sweeper keeps looking after that. */
@@ -122,9 +259,95 @@ async function settle(id: string): Promise<"delivered" | "failed" | "pending"> {
   return "pending";
 }
 
-/** A Bitrefill top-up still being delivered, looked at again by the sweeper. */
+/** A Bitrefill top-up paid from a Bitrefill balance (before bridging), looked at again by the sweeper. */
 export async function bitrefillPhase(requestId: string): Promise<"delivered" | "failed" | "pending"> {
   return invoicePhase(await bitrefill.invoice(requestId.replace(/^bitrefill:/, "")));
+}
+
+export type Advance =
+  | { kind: "wait"; note?: string }
+  | { kind: "delivered"; cost: bigint }
+  /** Everything is back on Celo except `lost`, what the bridges kept. */
+  | { kind: "refund"; lost: bigint; note: string };
+
+/**
+ * Carries a bridged Bitrefill payment one step further. Called by the bill sweeper; one bill at a
+ * time, so two refunds never read the same Base balance at once.
+ */
+export async function advanceBitrefill(invoice: string): Promise<Advance | null> {
+  let st = await payState(invoice);
+  if (!st) return null;
+
+  if (st.stage === "void") return { kind: "refund", lost: 0n, note: "Nothing left Celo." };
+  if (st.stage === "done") return { kind: "delivered", cost: BigInt(st.cost) };
+  if (st.stage === "bridging" && !st.deposit) {
+    await save({ ...st, stage: "void" });
+    return { kind: "refund", lost: 0n, note: "The bridge was never sent." };
+  }
+  const { base, usdc } = baseUsdc();
+
+  if (st.stage === "bridging") {
+    const p = await relay.status(st.relay);
+    if (p === "pending") return { kind: "wait", note: "The payment is on its way to Base." };
+    if (p === "refunded") {
+      await save({ ...st, stage: "void" });
+      return { kind: "refund", lost: 0n, note: "Relay returned the bridge to Celo." };
+    }
+    // Landed on Base. Pay only an invoice that is still waiting; an expired one keeps the money on Base.
+    const inv = await bitrefill.invoice(st.invoice);
+    if (String(inv.status).toLowerCase() !== "unpaid") {
+      st = { ...st, stage: "refunding" };
+      await save(st);
+    } else {
+      st = await payInvoice(st);
+    }
+  }
+
+  if (st.stage === "paid") {
+    const phase = await bitrefillPhase(st.invoice);
+    if (phase === "pending") return { kind: "wait", note: "Bitrefill has the payment and is delivering." };
+    if (phase === "delivered") {
+      await save({ ...st, stage: "done" });
+      return { kind: "delivered", cost: BigInt(st.cost) };
+    }
+    st = { ...st, stage: "refunding" };
+    await save(st);
+  }
+
+  if (st.stage === "refunding") {
+    // Paid invoices come back only once Bitrefill says so and the dollars are on Base.
+    if (st.payTx && !invoiceRefunded(await bitrefill.invoice(st.invoice))) return { kind: "wait", note: "Waiting for Bitrefill's refund." };
+    const c = clientsFor(base);
+    const have = (await c.pub.readContract({ address: usdc.address, abi: erc20Abi, functionName: "balanceOf", args: [account.address] })) as bigint;
+    if (have <= 0n) return { kind: "wait", note: "Waiting for Bitrefill's refund to reach Base." };
+    const out = have < BigInt(st.amount) ? have : BigInt(st.amount);
+    const rq = await relay.quote({ fromChain: base.viem.id, toChain: chain.id, fromToken: usdc.address, toToken: st.coin, amount: out, trade: "EXACT_INPUT" });
+    st = { ...st, stage: "returning", backRelay: rq.requestId, back: rq.amountOut.toString() };
+    await save(st);
+    try {
+      await relay.send(rq, c.wallet as never, async () => {});
+    } catch (e) {
+      if (e instanceof relay.RelayError) {
+        await save({ ...st, stage: "refunding" });
+        return { kind: "wait", note: (e as Error).message };
+      }
+      throw e;
+    }
+  }
+
+  if (st.stage === "returning") {
+    const p = await relay.status(st.backRelay!);
+    if (p === "pending") return { kind: "wait", note: "The refund is on its way back to Celo." };
+    if (p === "refunded") {
+      await save({ ...st, stage: "refunding" });
+      return { kind: "wait", note: "The return bridge was refunded on Base; trying again." };
+    }
+    const cost = BigInt(st.cost);
+    const back = BigInt(st.back ?? "0");
+    await save({ ...st, stage: "void" });
+    return { kind: "refund", lost: cost > back ? cost - back : 0n, note: "Bitrefill refunded the top-up and it is back on Celo." };
+  }
+  return { kind: "wait" };
 }
 
 /** The second source for a bill, or why there is none. */

@@ -168,17 +168,31 @@ export async function balance(): Promise<{ balance: number; currency: string }> 
 
 export type Invoice = {
   id: string;
+  /** unpaid, payment_detected, payment_confirmed, pending, complete, blocked, denied, payment_error (and not_delivered in examples). */
   status: string;
-  /** Where to send the crypto, when the invoice is not paid from the account balance. */
-  payment?: { address?: string; amount?: string; currency?: string; method?: string };
+  /** Where to send the crypto, when the invoice is not paid from the account balance. `price` is in `currency`'s whole units. */
+  payment?: { address?: string; price?: number | string; currency?: string; method?: string; status?: string };
+  /** created, payment_detected, processing, delivered, failed, refunded. */
   orders?: { id: string; status: string; value?: string }[];
 };
+
+/**
+ * Where and how much to send for an invoice paid in crypto. Throws when either is missing or odd,
+ * before anything is sent. Exported for tests.
+ */
+export function paymentOf(inv: Invoice): { address: `0x${string}`; price: number } {
+  const address = inv.payment?.address ?? "";
+  const price = Number(inv.payment?.price);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new BitrefillError("Bitrefill's invoice has no payment address.");
+  if (!Number.isFinite(price) || price <= 0) throw new BitrefillError("Bitrefill's invoice has no price.");
+  return { address: address as `0x${string}`, price };
+}
 
 /**
  * Buys a top-up. Guarded twice: the key must exist, and BITREFILL_SPEND must be on, because an
  * invoice paid from the account balance is money gone with no confirmation step.
  */
-export async function order(q: TopUpQuote, phone: string, method: PayMethod = "balance"): Promise<Invoice> {
+export async function order(q: TopUpQuote, phone: string, method: PayMethod = "balance", refundAddress?: string): Promise<Invoice> {
   if (env.BITREFILL_SPEND !== "1") {
     throw new BitrefillError("Bitrefill spending is off. Set BITREFILL_SPEND=1 once a balance or float exists.");
   }
@@ -192,6 +206,8 @@ export async function order(q: TopUpQuote, phone: string, method: PayMethod = "b
           : { product_id: q.operator.id, value: q.value, quantity: 1, send_email: false, phone_number: phone },
       ],
       payment_method: method,
+      // A crypto-paid order that fails is refunded here rather than held for manual handling.
+      ...(refundAddress && method !== "balance" ? { refund_address: refundAddress } : {}),
     }),
   });
 }

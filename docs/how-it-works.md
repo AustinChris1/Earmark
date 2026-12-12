@@ -25,6 +25,8 @@ A meter or a phone has no wallet to lock, so for those Earmark pays the bill its
 5. **The change.** Whatever the bill did not use goes back to the people who paid, in proportion to what each paid.
 
 > If the bill cannot be paid, everyone gets their share back. If AbaPay took the money but could not deliver, Earmark waits until AbaPay's refund is actually seen on chain before paying anyone back, so one drive is never refunded out of another drive's money.
+>
+> A phone top-up AbaPay cannot deliver has a backup, built and switched off for now: Earmark buys the same top-up from Bitrefill, paid in USDC on Base a second after bridging the price from Celo, before anyone is refunded. See the [Roadmap](roadmap.md#next).
 
 Bill drives cover Nigerian electricity (Ikeja, Eko, Abuja and nine more), Nigerian airtime (MTN, Airtel, Glo, 9mobile) and **airtime for a phone in 140+ countries**: Claro, Movistar and Personal in Argentina, Claro, TIM and Vivo in Brazil, and so on. Abroad, only fixed-price top-ups are offered, so the price always comes from the plan, never from what someone typed.
 

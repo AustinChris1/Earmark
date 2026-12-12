@@ -36,6 +36,8 @@ Leaving a group removes you from that group's list. Payment records stay, becaus
 |---|---|---|
 | Telegram | Your messages to the bot and its replies | Whenever you use the bot |
 | AbaPay (and VTpass behind it) | The meter or phone number and the amount | When a bill drive pays |
+| Bitrefill | The phone number and the amount | Only if AbaPay cannot deliver a phone top-up and the backup is switched on (it is off today) |
+| Relay | Only Earmark's own wallet and the amount it bridges | Only with the Bitrefill backup |
 | Textile FX | Only Earmark's own wallet; it trades as the taker | When a share is swapped |
 | Ripio | Your wallet address and amount, in the link you choose to open | Only if you tap a Ripio link. Ripio runs its own identity checks |
 | Self | Nothing from Earmark. The document is read on your phone | Only if you verify |

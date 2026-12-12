@@ -4,7 +4,9 @@ import { test } from "node:test";
 import type { Address, Hex } from "viem";
 import type { Bill, BillResult } from "../src/abapay.js";
 import { settleBill, type BillDeps } from "../src/bills.js";
-import { invoicePhase, matchOperator, secondSourceFor, topUpTargetOf, type SecondSource } from "../src/topups.js";
+import { migrate, setMeta } from "../src/db.js";
+import { paymentOf } from "../src/bitrefill.js";
+import { advanceBitrefill, checkInvoicePrice, invoicePhase, invoiceRefunded, matchOperator, payState, secondSourceFor, topUpTargetOf, type SecondSource } from "../src/topups.js";
 
 const AGENT = "0x178977E82c4Df50D5a7465F4495170DFF9275363" as Address;
 const USDT = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e" as Address;
@@ -136,4 +138,35 @@ test("a source that is not ready is never asked to buy", async () => {
   const s = await secondSourceFor(mtn, off);
   assert.ok("why" in s);
   assert.equal(bought, false);
+});
+
+test("Bitrefill's not_delivered and blocked are never read as delivered", () => {
+  assert.equal(invoicePhase({ status: "not_delivered" }), "pending");
+  assert.equal(invoicePhase({ status: "not_delivered", orders: [{ id: "1", status: "created" }] }), "pending");
+  assert.equal(invoicePhase({ status: "blocked" }), "failed");
+  assert.equal(invoicePhase({ status: "payment_error" }), "failed");
+  assert.equal(invoiceRefunded({ status: "pending", orders: [{ id: "1", status: "refunded" }] }), true);
+  assert.equal(invoiceRefunded({ status: "pending", orders: [{ id: "1", status: "failed" }] }), false);
+});
+
+test("an invoice paid in USDC needs an address and a price near the quote, or nothing is sent", () => {
+  assert.deepEqual(paymentOf({ id: "i", status: "unpaid", payment: { address: AGENT, price: 3.02 } }), { address: AGENT, price: 3.02 });
+  assert.throws(() => paymentOf({ id: "i", status: "unpaid", payment: { price: 3 } }), /address/);
+  assert.throws(() => paymentOf({ id: "i", status: "unpaid", payment: { address: AGENT } }), /price/);
+  assert.equal(checkInvoicePrice(3.02, 3), 3_020_000n);
+  // A price in smallest units, or far from the quote, is refused rather than guessed at.
+  assert.throws(() => checkInvoicePrice(3_020_000, 3), /where about 3 was quoted/);
+  assert.throws(() => checkInvoicePrice(2.5, 3), /where about 3 was quoted/);
+});
+
+await migrate();
+
+test("a bridged Bitrefill payment that never left Celo is refunded whole; a delivered one keeps its cost", async () => {
+  const base = { amount: "3000000", payTo: AGENT, cost: "3119775", coin: USDT, relay: "0x01" as Hex };
+  await setMeta("bitrefill_pay:inv-a", JSON.stringify({ ...base, stage: "bridging", invoice: "inv-a" }));
+  assert.deepEqual(await advanceBitrefill("inv-a"), { kind: "refund", lost: 0n, note: "The bridge was never sent." });
+  assert.equal((await payState("inv-a"))?.stage, "void");
+  await setMeta("bitrefill_pay:inv-b", JSON.stringify({ ...base, stage: "done", invoice: "inv-b" }));
+  assert.deepEqual(await advanceBitrefill("inv-b"), { kind: "delivered", cost: 3_119_775n });
+  assert.equal(await advanceBitrefill("inv-none"), null);
 });

@@ -25,6 +25,7 @@ import {
   Lock,
   MessagesSquare,
   Repeat,
+  ShieldCheck,
   Trophy,
   Users,
   Webhook,
@@ -93,7 +94,10 @@ const FAQ: { q: string; a: string }[] = [
     a: "On a wallet drive, no: your payment goes to the locked address in the same transaction. On a bill drive, briefly: the pool waits in Earmark's wallet until the meter or phone is paid, then anything unused comes back.",
   },
   { q: "Can the destination change?", a: "No. It is written once. The contract has no owner and no withdraw." },
-  { q: "What if the bill cannot be paid?", a: "Everyone who paid into that bill drive gets their share back." },
+  {
+    q: "What if the bill cannot be paid?",
+    a: "Everyone who paid into that bill drive gets their share back. For a phone top-up AbaPay cannot deliver, Earmark has a backup built: it buys the same top-up from Bitrefill, paid in USDC on Base a second after bridging it from Celo, before anyone is refunded. That backup is switched off until it has been tested with real money.",
+  },
   {
     q: "Which money?",
     a: "A drive collects one coin. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos, reais, Colombian pesos, naira or rupiah; Earmark swaps them in on Textile FX.",
@@ -577,6 +581,17 @@ function Chains({ chains }: { chains: ChainInfo[] | null }) {
                       Bills · swaps · x402
                     </span>
                   )}
+                  <a
+                    href={`https://repo.sourcify.dev/${c.id}/${c.earmark}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors hover:brightness-110"
+                    style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+                    aria-label={`${c.name} contract source, verified on Sourcify`}
+                  >
+                    <ShieldCheck className="h-3 w-3" aria-hidden />
+                    Verified
+                  </a>
                 </span>
                 <span className="mt-1.5 block text-[13px]" style={{ color: "var(--text-muted)" }}>
                   {coinsLine(c)}

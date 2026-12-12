@@ -7,7 +7,7 @@ import { intlCountry, intlNumber, intlOperators, intlPlans, type IntlPlan } from
 import { billTarget, maskNumber, returnShares, settleBill, type BillOutcome, type Share } from "./bills.js";
 import { billsWithStatus, getBill, insertBill, paymentsFor, realPayerFor, setBillStatus, type BillRow } from "./db.js";
 import { payerFromDirectMemo } from "./direct.js";
-import { bitrefillPhase, secondSourceFor } from "./topups.js";
+import { advanceBitrefill, bitrefillPhase, secondSourceFor } from "./topups.js";
 
 /** The coins a bill drive can collect. USD₮ is the one other currencies can be swapped into. */
 export type BillCoin = "USAT" | "USDT";
@@ -430,19 +430,33 @@ function resumeVending(row: BillRow) {
 }
 
 /**
- * A top-up Bitrefill was still delivering. It was paid from Bitrefill's balance, so the pool is all
- * still here: delivered keeps what it cost and returns the change, failed returns everything.
+ * A top-up still with Bitrefill. A bridged payment (see topups.ts) is carried on a step at a time and
+ * refunded only once its money is back on Celo, less what the bridges kept. One paid from a Bitrefill
+ * balance left the pool here: delivered keeps what it cost and returns the change, failed returns everything.
  */
 function resumeBitrefill(row: BillRow) {
   queue = queue.then(async () => {
     const current = await getBill(row.drive_id);
     if (!current || current.status !== "vending" || !current.request_id?.startsWith("bitrefill:")) return;
-    const phase = await bitrefillPhase(current.request_id);
+    const step = await advanceBitrefill(current.request_id.replace(/^bitrefill:/, ""));
+    if (step?.kind === "wait") {
+      if (step.note && step.note !== current.note) await setBillStatus(current.drive_id, "vending", { note: step.note });
+      return;
+    }
+    const phase = step ? (step.kind === "delivered" ? "delivered" : "failed") : await bitrefillPhase(current.request_id);
     if (phase === "pending") return;
     const coin = tokenBySymbol(current.token)!;
     const d = await readDrive(BigInt(current.drive_id));
     const refund = (to: Address, amount: bigint) => refundFromAgent(coin.address, to, amount);
     const payments = await realPayments(current.drive_id);
+    if (step?.kind === "refund") {
+      const pool = d.raised > step.lost ? d.raised - step.lost : 0n;
+      const refunds = await returnShares(payments, pool, { agent: account.address, refund });
+      const reason = step.lost > 0n ? `Bitrefill could not deliver the top-up. ${step.note} The bridges kept a few cents.` : `Bitrefill could not deliver the top-up. ${step.note}`;
+      await setBillStatus(current.drive_id, "refunded", { note: reason });
+      await notify(current.drive_id, (await getBill(current.drive_id))!, { status: "refunded", reason, refunds }).catch(() => {});
+      return;
+    }
     if (phase === "delivered") {
       const cost = BigInt(current.paid_amount ?? "0");
       const change = d.raised > cost ? d.raised - cost : 0n;

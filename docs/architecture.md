@@ -72,6 +72,7 @@ Base, Arbitrum, Polygon and Optimism share an address because the agent's key de
 | `agentVaultPay.ts` | Pays a buy call from the owner's Agent Vault wallet, inside its spending rules, before the agent wallet would |
 | `bills.ts`, `billService.ts` | Bill drives: price, pay, return change, refund failures |
 | `abapay.ts`, `abapayIntl.ts` | AbaPay's x402 endpoint and its international catalogue |
+| `topups.ts`, `bitrefill.ts`, `relay.ts` | The backup for phone top-ups: Bitrefill, paid on Base after bridging the price from Celo through Relay; off unless `BITREFILL_SPEND=1` |
 | `ripio.ts` | Ripio on-ramp and off-ramp links |
 | `buy.ts` | Pays services on [buy](https://usebuy.ai) over x402 from the agent wallet, capped per day, logged at `/api/buy` |
 | `verify.ts` | Self: nonce, signature, session, badge check |
