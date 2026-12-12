@@ -206,7 +206,7 @@ export function onBillSettled(fn: Notify) {
  * Everyone who paid into a drive. A payment the agent made on someone's behalf (a swapped payment,
  * or an x402 one) is credited to the person who actually sent it, so their change can go back to them.
  */
-async function realPayments(driveId: number): Promise<Share[]> {
+export async function realPayments(driveId: number): Promise<Share[]> {
   const out: Share[] = [];
   for (const p of await paymentsFor(driveId)) {
     let payer = getAddress(p.payer);

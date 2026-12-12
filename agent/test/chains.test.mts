@@ -128,7 +128,7 @@ test("the bot offers each network with what it holds, and only that network's co
   const labels = newChainKeyboard(chains).inline_keyboard.flat().map((b) => b.text);
   assert.deepEqual(labels, ["Celo · every coin, bills", "Base · USDC", "Arbitrum · USDC, USD₮", "Cancel"]);
   const baseCoins = newTokenKeyboard(false, chainByKey("base")).inline_keyboard.flat().map((b) => b.text);
-  assert.deepEqual(baseCoins, ["USDC", "Cancel"], "no bill button and no Celo coins off Celo");
+  assert.deepEqual(baseCoins, ["USDC", "🛍 Airtime, data or a gift card", "Cancel"], "no bill button and no Celo coins off Celo, but Bitrefill purchases");
   const celoCoins = newTokenKeyboard(false, chainByKey("celo")).inline_keyboard.flat().map((b) => b.text);
   assert.ok(celoCoins.some((t) => t.includes("bill")), "Celo keeps the bill button");
 });

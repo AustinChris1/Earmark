@@ -210,6 +210,15 @@ export async function refundFromAgent(
   return hash;
 }
 
+/** The same refund on any live chain: Celo goes through `refundFromAgent`, others pay gas in their own coin. */
+export async function refundOnChain(def: ChainDef, token: Address, to: Address, amount: bigint): Promise<Hex> {
+  if (def.key === "celo") return refundFromAgent(token, to, amount);
+  const c = clientsFor(def);
+  const hash = await c.wallet.writeContract({ address: token, abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [to, amount], chain: def.viem, account } as never);
+  await c.pub.waitForTransactionReceipt({ hash });
+  return hash;
+}
+
 // Forwards value the agent received off-band (x402) into a drive, credited to `memo`.
 export async function contributeFromAgent(
   id: bigint,

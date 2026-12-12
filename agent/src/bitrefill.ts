@@ -32,6 +32,11 @@ export type PayMethod = (typeof PAY_METHODS)[number];
 export type Operator = {
   id: string;
   name: string;
+  /** The brand without the country, e.g. "MTN" for "MTN Nigeria". */
+  brand: string;
+  categories: string[];
+  /** Bitrefill's image key, served at cdn.bitrefill.com. */
+  image: string | null;
   country: string;
   /** What the phone receives, e.g. GHS for Ghana. */
   currency: string;
@@ -93,6 +98,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 type RawProduct = {
   id: string;
   name: string;
+  base_name?: string;
+  image?: string;
   country_code: string;
   currency: string;
   in_stock?: boolean;
@@ -108,6 +115,9 @@ export function toOperator(p: RawProduct): Operator {
   return {
     id: p.id,
     name: p.name,
+    brand: p.base_name || p.name,
+    categories: p.categories ?? [],
+    image: p.image ?? null,
     country: p.country_code,
     currency: p.currency,
     inStock: p.in_stock !== false,
@@ -222,18 +232,19 @@ export function payable(inv: Invoice, at = Date.now()): boolean {
  * Buys a top-up. Guarded twice: the key must exist, and BITREFILL_SPEND must be on, because an
  * invoice paid from the account balance is money gone with no confirmation step.
  */
-export async function order(q: TopUpQuote, phone: string, method: PayMethod = "balance", refundAddress?: string): Promise<Invoice> {
+export async function order(q: TopUpQuote, phone: string | null, method: PayMethod = "balance", refundAddress?: string): Promise<Invoice> {
   if (env.BITREFILL_SPEND !== "1") {
     throw new BitrefillError("Bitrefill spending is off. Set BITREFILL_SPEND=1 once a balance or float exists.");
   }
-  if (!/^\+?\d{6,15}$/.test(phone)) throw new BitrefillError("A phone number in international form is needed.");
+  if (q.operator.phone && !/^\+?\d{6,15}$/.test(phone ?? "")) throw new BitrefillError("A phone number in international form is needed.");
+  const to = q.operator.phone ? { phone_number: phone } : {};
   return call<Invoice>("/invoices", {
     method: "POST",
     body: JSON.stringify({
       products: [
         q.packageId
-          ? { product_id: q.operator.id, package_id: q.packageId, quantity: 1, send_email: false, phone_number: phone }
-          : { product_id: q.operator.id, value: q.value, quantity: 1, send_email: false, phone_number: phone },
+          ? { product_id: q.operator.id, package_id: q.packageId, quantity: 1, send_email: false, ...to }
+          : { product_id: q.operator.id, value: q.value, quantity: 1, send_email: false, ...to },
       ],
       payment_method: method,
       // A crypto-paid order that fails is refunded here rather than held for manual handling.
@@ -244,4 +255,71 @@ export async function order(q: TopUpQuote, phone: string, method: PayMethod = "b
 
 export async function invoice(id: string): Promise<Invoice> {
   return call<Invoice>(`/invoices/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Everything a country sells, in stock: phone top-ups and data (`phone`), and gift cards and vouchers
+ * that need no recipient. Bills that need an account number are left out: the API documents no field
+ * for one. Bitrefill's own order, which puts the popular first.
+ */
+export async function catalogue(country: string): Promise<Operator[]> {
+  const cc = country.toUpperCase();
+  if (!/^[A-Z]{2}$/.test(cc)) throw new BitrefillError("Name a country by its two-letter code.");
+  const out: RawProduct[] = [];
+  for (let start = 0; start < 400; start += 50) {
+    const page = await call<RawProduct[]>(`/products?country=${cc}&limit=50&start=${start}`);
+    out.push(...page);
+    if (page.length < 50) break;
+  }
+  return out
+    .filter((p) => p.recipient_type === "phone_number" || p.recipient_type === "none")
+    .filter((p) => !(p.categories ?? []).some((c) => c === "bill" || c === "esim"))
+    .map(toOperator)
+    .filter((o) => o.inStock && (o.range || o.packages.length));
+}
+
+let rateCache: { at: number; satsPerUsd: number } | null = null;
+
+/**
+ * How many of the account's billing units (satoshis, for Earmark's account) one US dollar buys at
+ * Bitrefill, read from Bitrefill's own US dollar gift cards: the middle of their rates, so one odd
+ * card cannot move it. Cached for ten minutes. The invoice's own USDC price is still checked at payment.
+ */
+export async function satsPerUsd(): Promise<number> {
+  if (rateCache && Date.now() - rateCache.at < 10 * 60_000) return rateCache.satsPerUsd;
+  const page = await call<RawProduct[]>(`/products?country=US&limit=50`);
+  const rates = page
+    .filter((p) => p.currency === "USD" && p.range?.price_rate && p.recipient_type === "none")
+    .map((p) => p.range!.price_rate!)
+    .sort((a, b) => a - b);
+  if (rates.length < 3) throw new BitrefillError("Bitrefill's dollar rate is not available right now.");
+  const satsPerUsd = rates[Math.floor(rates.length / 2)];
+  rateCache = { at: Date.now(), satsPerUsd };
+  return satsPerUsd;
+}
+
+/** An order inside an invoice, with what to redeem it with. `redemption_info` is a string per the docs. */
+export type Order = { id: string; status: string; redemption_info?: unknown };
+
+export async function orderDetails(id: string): Promise<Order> {
+  return call<Order>(`/orders/${encodeURIComponent(id)}`);
+}
+
+/** The code, PIN or link to redeem a delivered gift card, as text. Exported for tests. */
+export function redemptionText(o: Pick<Order, "redemption_info">): string | null {
+  const r = o.redemption_info;
+  if (r === undefined || r === null || r === "") return null;
+  if (typeof r === "string") return r.trim() || null;
+  if (typeof r === "object") {
+    const x = r as Record<string, unknown>;
+    const parts = [
+      x.code && `Code: ${x.code}`,
+      x.pin && `PIN: ${x.pin}`,
+      x.link && `Link: ${x.link}`,
+      x.instructions && String(x.instructions),
+      x.other && String(x.other),
+    ].filter(Boolean);
+    return parts.length ? parts.join("\n") : JSON.stringify(r);
+  }
+  return String(r);
 }

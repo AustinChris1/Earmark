@@ -85,6 +85,26 @@ const SCHEMA = [
      created_at INTEGER NOT NULL,
      updated_at INTEGER NOT NULL
    )`,
+  // A purchase drive: what Earmark buys through Bitrefill once the drive fills, on any chain.
+  `CREATE TABLE IF NOT EXISTS purchases (
+     drive_id INTEGER PRIMARY KEY,
+     kind TEXT NOT NULL,
+     product_id TEXT NOT NULL,
+     product_name TEXT NOT NULL,
+     country TEXT NOT NULL,
+     currency TEXT NOT NULL,
+     value REAL NOT NULL,
+     package_id TEXT,
+     phone TEXT,
+     quoted_usd REAL NOT NULL,
+     status TEXT NOT NULL,
+     invoice TEXT,
+     cost TEXT,
+     code TEXT,
+     note TEXT,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
   // Dollars received for a cross-currency drive, followed from arrival to the drive or back to the payer.
   `CREATE TABLE IF NOT EXISTS corridor_intents (
      id TEXT PRIMARY KEY,
@@ -797,6 +817,54 @@ export async function getMeta(k: string): Promise<string | undefined> {
 
 export async function setMeta(k: string, v: string) {
   await run(`INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, [k, v]);
+}
+
+// --- purchases ---------------------------------------------------------------------------------
+
+export type PurchaseRow = {
+  drive_id: number;
+  /** "topup" for a phone top-up or data, "gift" for a gift card or voucher. */
+  kind: string;
+  product_id: string;
+  product_name: string;
+  country: string;
+  currency: string;
+  value: number;
+  package_id: string | null;
+  phone: string | null;
+  quoted_usd: number;
+  /** collecting, buying, delivered, refunded, failed */
+  status: string;
+  invoice: string | null;
+  cost: string | null;
+  code: string | null;
+  note: string | null;
+  created_at: number;
+  updated_at: number;
+};
+
+export async function insertPurchase(p: Pick<PurchaseRow, "drive_id" | "kind" | "product_id" | "product_name" | "country" | "currency" | "value" | "package_id" | "phone" | "quoted_usd">) {
+  await run(
+    `INSERT INTO purchases (drive_id, kind, product_id, product_name, country, currency, value, package_id, phone, quoted_usd, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'collecting', ?, ?)`,
+    [p.drive_id, p.kind, p.product_id, p.product_name, p.country, p.currency, p.value, p.package_id, p.phone, p.quoted_usd, now(), now()],
+  );
+}
+
+export function getPurchase(driveId: number) {
+  return one<PurchaseRow>(`SELECT * FROM purchases WHERE drive_id = ?`, [driveId]);
+}
+
+export function purchasesWithStatus(status: string) {
+  return all<PurchaseRow>(`SELECT * FROM purchases WHERE status = ? ORDER BY drive_id`, [status]);
+}
+
+const PURCHASE_FIELDS = new Set(["invoice", "cost", "code", "note"]);
+
+export async function setPurchaseStatus(driveId: number, status: string, fields: Record<string, string> = {}) {
+  const keys = Object.keys(fields).filter((k) => PURCHASE_FIELDS.has(k));
+  const sets = ["status = ?", "updated_at = ?", ...keys.map((k) => `${k} = ?`)].join(", ");
+  await run(`UPDATE purchases SET ${sets} WHERE drive_id = ?`, [status, now(), ...keys.map((k) => fields[k]), driveId]);
 }
 
 // --- buy -----------------------------------------------------------------------------------------

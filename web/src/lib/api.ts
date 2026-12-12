@@ -65,7 +65,9 @@ export type Drive = {
     /** Opened from a wallet on the website: that wallet signs to see the token. */
     openedOnWeb: boolean;
   } | null;
-  /** Pays Earmark's own wallet with no bill behind it: nothing would ever pay it out. */
+  /** Present on a purchase drive: Earmark buys this through Bitrefill when the drive fills. */
+  purchase?: Purchase | null;
+  /** Pays Earmark's own wallet with nothing behind it: nothing would ever pay it out. */
   unattached: boolean;
   /** Other coins this drive can be paid in; Earmark swaps them into the drive's coin. */
   payOptions: string[];
@@ -231,3 +233,70 @@ export const publicOrigin = () => {
   const o = typeof window === "undefined" ? "" : window.location.origin;
   return !o || /localhost|127\.0\.0\.1/.test(o) ? "https://earmark.chat" : o;
 };
+
+// --- Buying together through Bitrefill, on any chain ---------------------------------------------
+
+export type ShopKind = "topup" | "gift";
+
+export type Purchase = {
+  kind: ShopKind;
+  product: string;
+  productId: string;
+  country: string;
+  value: number;
+  currency: string;
+  /** "₦500", "$25". */
+  amountLabel: string;
+  /** Masked: "+2348•••9424". */
+  phone: string | null;
+  /** collecting, buying, delivered, refunded */
+  status: string;
+  note: string | null;
+  hasCode: boolean;
+  /** The chain Bitrefill is paid on: the drive's own, or Base after a bridge. */
+  paidOn: string;
+  openedOnWeb: boolean;
+};
+
+export type ShopItem = {
+  id: string;
+  name: string;
+  brand: string;
+  kind: ShopKind;
+  currency: string;
+  image: string | null;
+  categories: string[];
+  range: { min: number; max: number; step: number } | null;
+  packages: { value: number; label: string }[];
+};
+
+export type ShopQuote = {
+  kind: ShopKind;
+  chain: string;
+  chainName: string;
+  token: Address;
+  decimals: number;
+  coin: string;
+  target: string;
+  targetHuman: string;
+  usd: number;
+  label: string;
+  what: string;
+  phone: string | null;
+  payee: Address;
+  paidOn: string;
+  bridged: boolean;
+  maxUsd: number;
+  /** Why buying is not possible right now, or null. */
+  unavailable: string | null;
+  /** What the opener signs once the drive exists, with its id in place of {id}. */
+  sign: string;
+};
+
+export const getShopCatalogue = (country: string) => get<{ country: string; items: ShopItem[] }>(`/api/shop/catalogue?country=${encodeURIComponent(country)}`);
+export const getShopQuote = (q: { product: string; value: number; phone?: string; chain: string }) =>
+  get<ShopQuote>(`/api/shop/quote?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]))}`);
+export const attachPurchase = (b: { driveId: number; product: string; value: number; phone?: string; signature: string }) => post<{ ok: true; label: string }>(`/api/shop`, b);
+/** The exact message the server checks; keep in step with agent/src/shop.ts. */
+export const codeMessage = (driveId: number) => `Earmark: show me the code for drive #${driveId}.`;
+export const getGiftCode = (driveId: number, signature: string) => post<{ code: string }>(`/api/drive/${driveId}/code`, { signature });

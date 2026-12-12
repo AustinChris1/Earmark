@@ -4,10 +4,12 @@ import { PROVIDERS } from "./abapay.js";
 import { billRow, checkBillInput, priceBill, priceIntlBill, type BillCoin } from "./billService.js";
 import { account, createDriveOnchain, readDrive } from "./chain.js";
 import { tokenByAddress } from "./config.js";
+import { quoteShop, recordPurchase } from "./shop.js";
 import {
   activeRepeats,
   getBill,
   getDrive,
+  getPurchase,
   getRepeat,
   insertBill,
   insertDrive,
@@ -195,11 +197,16 @@ export async function openMonth(r: RepeatRow, period: string): Promise<DriveRow>
   if (!token) throw new Error("The drive's coin is no longer one Earmark offers.");
 
   const bill = await repriceBill(r.source_drive);
+  // A purchase is priced again too, so the group pays what it costs at Bitrefill this month.
+  const bought = await getPurchase(r.source_drive);
+  const shop = bought
+    ? await quoteShop({ product: bought.product_id, value: bought.value, phone: bought.phone ?? undefined, chain: home.key })
+    : null;
   await setRepeat(r.id, { last_period: period, note: null });
 
   const label = labelFor(r.label, period);
-  const destination = bill ? account.address : chain.destination;
-  const target = bill ? bill.q.target : chain.target;
+  const destination = bill || shop ? account.address : chain.destination;
+  const target = bill ? bill.q.target : shop ? shop.target : chain.target;
   const { id, hash } = await createDriveOnchain({ token: token.address, destination, target, deadline: 0n, label, chain: home });
   const driveId = Number(id);
   await insertDrive({
@@ -215,6 +222,7 @@ export async function openMonth(r: RepeatRow, period: string): Promise<DriveRow>
     created_tx: hash,
   });
   if (bill) await insertBill(billRow(driveId, bill.q.bill, bill.q.quoted, bill.coin));
+  if (shop) await recordPurchase(driveId, shop);
   for (const s of await sharesFor(r.source_drive)) await setShare({ ...s, drive_id: driveId });
   await setRepeat(r.id, { last_drive: driveId });
   await linkRepeatDrive(r.id, driveId);
@@ -230,7 +238,9 @@ async function tick() {
       const drive = await openMonth(r, period);
       const fresh = (await getRepeat(r.id))!;
       const bill = await getBill(drive.id);
-      await onOpened({ repeat: fresh, drive, billNote: bill ? "priced again by AbaPay for this month" : null }).catch(console.error);
+      const bought = bill ? null : await getPurchase(drive.id);
+      const billNote = bill ? "priced again by AbaPay for this month" : bought ? "priced again at Bitrefill for this month" : null;
+      await onOpened({ repeat: fresh, drive, billNote }).catch(console.error);
     } catch (e) {
       const reason = (e as Error).message;
       console.error(`repeat ${r.id}:`, reason);

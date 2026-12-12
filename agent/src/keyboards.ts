@@ -100,11 +100,11 @@ export function newChainKeyboard(chains: ChainDef[]) {
 
 export function newTokenKeyboard(all = false, chain?: ChainDef) {
   const kb = new InlineKeyboard();
-  // Another chain has a short list of dollars and no bills: every coin, and nothing else.
+  // Another chain has a short list of dollars and no bills, but it can buy through Bitrefill.
   if (chain && chain.key !== "celo") {
     const list = Object.values(chain.tokens).map((t) => t.symbol);
     list.forEach((s) => kb.text(coinName(s), CB.newToken(s)));
-    return kb.row().text("Cancel", CB.cancelNew);
+    return kb.row().text("🛍 Airtime, data or a gift card", "sp:start").row().text("Cancel", CB.cancelNew);
   }
   const symbols = all ? Object.values(TOKENS).map((t) => t.symbol) : COMMON;
   symbols.forEach((s, i) => {
@@ -115,6 +115,8 @@ export function newTokenKeyboard(all = false, chain?: ChainDef) {
   if (!all) kb.text("More coins", CB.newMoreTokens).row();
   return kb
     .text("⚡ It's a bill: a phone top-up or electricity", CB.billStart)
+    .row()
+    .text("🛍 Airtime, data or a gift card, on any chain", "sp:start")
     .row()
     .text("Cancel", CB.cancelNew);
 }
@@ -228,6 +230,7 @@ export function billConfirmKeyboard() {
 export const MENU = {
   new: "➕ New drive",
   bill: "⚡ Pay a bill",
+  shop: "🛍 Airtime & gift cards",
   abroad: "🌍 Airtime abroad",
   split: "➗ Split evenly",
   pay: "💳 Pay my share",
@@ -243,6 +246,8 @@ export function menuKeyboard() {
   return new InlineKeyboard()
     .text(MENU.new, "m:new")
     .text(MENU.bill, "m:bill")
+    .row()
+    .text(MENU.shop, "m:shop")
     .row()
     .text(MENU.pay, "m:pay")
     .text(MENU.split, "m:split")
@@ -263,6 +268,7 @@ export function replyMenu() {
   return {
     keyboard: [
       [{ text: MENU.new }, { text: MENU.bill }],
+      [{ text: MENU.shop }],
       [{ text: MENU.pay }, { text: MENU.split }],
       [{ text: MENU.tally }, { text: MENU.remind }],
       [{ text: MENU.plan }, { text: MENU.monthly }],

@@ -17,7 +17,7 @@ test("a good request names a listed coin, a wallet, an amount and a label", () =
 test("bad requests are refused with a reason", () => {
   assert.throws(() => checkDriveRequest({ coin: "DOGE", destination: dest, amount: "1", label: "abc" }), /Name a coin/);
   assert.throws(() => checkDriveRequest({ coin: "USDT", destination: "0x0000000000000000000000000000000000000000", amount: "1", label: "abc" }), /0x address/);
-  assert.throws(() => checkDriveRequest({ coin: "USDT", destination: account.address, amount: "1", label: "abc" }), /bill behind it/);
+  assert.throws(() => checkDriveRequest({ coin: "USDT", destination: account.address, amount: "1", label: "abc" }), /bill or a purchase behind it/);
   assert.throws(() => checkDriveRequest({ coin: "USDT", destination: dest, amount: "0", label: "abc" }), /more than zero/);
   assert.throws(() => checkDriveRequest({ coin: "USDT", destination: dest, amount: "lots", label: "abc" }), /amount in the coin/);
   assert.throws(() => checkDriveRequest({ coin: "USDT", destination: dest, amount: "1", label: "x" }), /label/);
@@ -33,6 +33,6 @@ test("an agent can open only so many drives a day", async () => {
 
 test("the API description lists every agent route", () => {
   const paths = Object.keys(openapi("https://earmark.chat").paths);
-  for (const p of ["/api/drive/{code}", "/x402/drive/{code}", "/api/agent/drives", "/api/agent/bill-drives", "/api/bills/quote"]) assert.ok(paths.includes(p), p);
+  for (const p of ["/api/drive/{code}", "/x402/drive/{code}", "/api/agent/drives", "/api/agent/bill-drives", "/api/agent/shop-drives", "/api/shop/quote", "/api/bills/quote"]) assert.ok(paths.includes(p), p);
   assert.match(llmsTxt("https://earmark.chat"), /api\/openapi\.json/);
 });

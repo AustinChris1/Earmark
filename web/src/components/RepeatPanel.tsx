@@ -67,7 +67,7 @@ export function RepeatPanel({ drive, chain, onChange }: { drive: Drive; chain: C
         </p>
         <p className="mt-1" style={{ color: "var(--text-muted)" }}>
           {r.paused ? "Paused for now." : `Next drive on ${r.nextOn}.`} Same coin, same locked destination, same amount
-          {drive.bill ? ", and the bill is priced again each month" : ""}.
+          {drive.bill ? ", and the bill is priced again each month" : drive.purchase ? ", priced again at Bitrefill each month" : ""}.
         </p>
         {r.note && (
           <p className="mt-1 text-xs" style={{ color: "var(--danger)" }}>
@@ -113,7 +113,7 @@ export function RepeatPanel({ drive, chain, onChange }: { drive: Drive; chain: C
           <p className="font-semibold">Open this drive again every month</p>
           <p className="mt-1" style={{ color: "var(--text-muted)" }}>
             Rent, a service charge, the electricity. Earmark opens a new drive on the day you pick, with the same coin, destination and amount
-            {drive.bill ? ", the bill priced again each month" : ""}. It never pays one: the group pays, as always.
+            {drive.bill ? ", the bill priced again each month" : drive.purchase ? ", priced again at Bitrefill each month" : ""}. It never pays one: the group pays, as always.
           </p>
           <fieldset className="mt-3">
             <legend className="text-xs" style={{ color: "var(--text-muted)" }}>

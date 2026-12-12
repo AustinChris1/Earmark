@@ -6,7 +6,8 @@ import { account, createDriveOnchain } from "./chain.js";
 import { env, tokenBySymbol } from "./config.js";
 import { chainByKey, celoChain, liveChains, type ChainDef } from "./chains.js";
 import { getMeta, insertBill, insertDrive, setMeta } from "./db.js";
-import { driveCode } from "./driveCode.js";
+import { driveCode, parseDriveRef } from "./driveCode.js";
+import { purchaseCode, quoteShop, recordPurchase, shopUnavailable } from "./shop.js";
 
 /**
  * Earmark for other agents. A registered Self agent can open a drive, or a bill drive, with one signed
@@ -56,7 +57,7 @@ export function checkDriveRequest(b: Partial<DriveRequest>) {
   }
   const destination = getAddress(b.destination);
   if (destination.toLowerCase() === account.address.toLowerCase()) {
-    throw new Error("A drive that pays Earmark's own wallet needs a bill behind it. Use /api/agent/bill-drives.");
+    throw new Error("A drive that pays Earmark's own wallet needs a bill or a purchase behind it. Use /api/agent/bill-drives or /api/agent/shop-drives.");
   }
   const label = String(b.label ?? "").trim();
   if (label.length < 3 || label.length > 80) throw new Error("Give the drive a label of 3 to 80 characters.");
@@ -160,6 +161,66 @@ export const openBillDriveHandler: RequestHandler = async (req, res) => {
       note: "When the drive is full Earmark pays the bill through AbaPay. Unused money goes back to whoever paid; if the bill cannot be paid, everyone is refunded.",
       openedFor: `Self agent ${agent.agentId}`,
     });
+  } catch (e) {
+    fail(res, e);
+  }
+};
+
+export type ShopDriveRequest = { product: string; value: number; phone?: string; chain?: string };
+
+/**
+ * A drive that buys a phone top-up or a gift card through Bitrefill once it fills, on any live chain.
+ * The gift card's code is only for the agent that opened it: GET /api/agent/shop-drives/:id/code, signed.
+ */
+export const openShopDriveHandler: RequestHandler = async (req, res) => {
+  try {
+    const agent = await verifySelfRequest(req as Request & { rawBody?: Buffer });
+    const b = (req.body ?? {}) as Partial<ShopDriveRequest>;
+    const q = await quoteShop({ product: String(b.product ?? ""), value: Number(b.value), phone: b.phone ? String(b.phone) : undefined, chain: b.chain ? String(b.chain) : undefined });
+    const why = await shopUnavailable(q.chain.key);
+    if (why) throw Object.assign(new Error(why), { status: 503 });
+    await takeSlot(agent.agentId);
+    const destination = account.address as Address;
+    const { id, hash } = await createDriveOnchain({ token: q.coin.address, destination, target: q.target, deadline: 0n, label: q.label, chain: q.chain });
+    const driveId = Number(id);
+    await insertDrive({
+      id: driveId,
+      chat_id: `agent:${agent.agentId}`,
+      label: q.label,
+      token: q.coin.address,
+      destination,
+      target: q.target.toString(),
+      deadline: 0,
+      collector_tg: null,
+      collector_name: `Self agent ${agent.agentId}`,
+      created_tx: hash,
+    });
+    await recordPurchase(driveId, q);
+    res.json({
+      ...links(driveId, q.chain),
+      tx: hash,
+      coin: q.coin.symbol,
+      target: q.target.toString(),
+      buys: q.label,
+      kind: q.kind,
+      paidOn: q.route.payOn,
+      note:
+        q.kind === "gift"
+          ? "When the drive is full Earmark buys the gift card through Bitrefill. Fetch the code with a signed GET to /api/agent/shop-drives/{id}/code. Unused money goes back to whoever paid; if it cannot be bought, everyone is refunded."
+          : "When the drive is full Earmark buys the top-up through Bitrefill and it lands on the phone. Unused money goes back to whoever paid; if it cannot be bought, everyone is refunded.",
+      openedFor: `Self agent ${agent.agentId}`,
+    });
+  } catch (e) {
+    fail(res, e);
+  }
+};
+
+export const shopCodeHandler: RequestHandler = async (req, res) => {
+  try {
+    const agent = await verifySelfRequest(req as Request & { rawBody?: Buffer });
+    const id = parseDriveRef(String(req.params.id ?? ""));
+    if (id === null || id === undefined) throw new Error("Give the drive's number or code.");
+    res.json({ code: await purchaseCode(id, { agentId: agent.agentId }) });
   } catch (e) {
     fail(res, e);
   }

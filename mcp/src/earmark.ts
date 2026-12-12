@@ -104,6 +104,26 @@ export class Earmark {
     return this.signedPost("/api/agent/bill-drives", body);
   }
 
+  /** What a country sells through Bitrefill. A long list is trimmed to what matches `search`. */
+  async shopCatalogue(country: string, kind?: "topup" | "gift", search?: string) {
+    const out = (await this.get("/api/shop/catalogue", { country })) as { country: string; items: { id: string; name: string; kind: string; categories: string[] }[] };
+    const q = search?.toLowerCase();
+    const items = out.items.filter((i) => (!kind || i.kind === kind) && (!q || i.name.toLowerCase().includes(q) || i.categories.some((c) => c.includes(q))));
+    return { country: out.country, count: items.length, items: items.slice(0, 40) };
+  }
+
+  quotePurchase(a: { product: string; value: number; phone?: string; chain?: string }) {
+    return this.get("/api/shop/quote", { ...a });
+  }
+
+  openShopDrive(a: { product: string; value: number; phone?: string; chain?: string }) {
+    return this.signedPost("/api/agent/shop-drives", a);
+  }
+
+  giftCode(code: string) {
+    return this.signed("GET", `/api/agent/shop-drives/${encodeURIComponent(code.trim())}/code`);
+  }
+
   /** Pays over x402: ask, get a 402 naming the coin and amount, sign an EIP-3009 authorisation, retry. */
   async pay(code: string, amount: string, name = "an agent") {
     if (!this.payerKey) throw new Error("Paying needs X402_PAYER_KEY: a Celo wallet key holding the drive's coin.");

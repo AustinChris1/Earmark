@@ -116,6 +116,57 @@ export function openapi(base: string) {
           responses: { "200": { description: "Opened" }, "401": err, "429": err, "400": err },
         },
       },
+      "/api/shop/catalogue": {
+        get: {
+          summary: "What a country sells through Bitrefill: phone top-ups and data (kind topup) and gift cards (kind gift), with their amounts",
+          parameters: [{ name: "country", in: "query", required: true, schema: { type: "string", example: "NG" }, description: "Two-letter country code" }],
+          responses: { "200": { description: "{ country, items: [{ id, name, brand, kind, currency, range, packages }] }" }, "400": err },
+        },
+      },
+      "/api/shop/quote": {
+        get: {
+          summary: "Price a purchase: what a drive on the chosen chain would collect, in USDC",
+          parameters: [
+            { name: "product", in: "query", required: true, schema: { type: "string", example: "mtn-nigeria" } },
+            { name: "value", in: "query", required: true, schema: { type: "number", example: 500 }, description: "Face value, in the product's own currency" },
+            { name: "phone", in: "query", schema: { type: "string" }, description: "Needed for a top-up. International form, or local for common countries" },
+            { name: "chain", in: "query", schema: { type: "string", example: "base" }, description: "Any live chain. Defaults to celo" },
+          ],
+          responses: { "200": { description: "Target, label, where it is paid, and whether buying is available now" }, "400": err },
+        },
+      },
+      "/api/agent/shop-drives": {
+        post: {
+          summary:
+            "Open a drive that buys a phone top-up or a gift card through Bitrefill when it is full, on any live chain. Unused money goes back to whoever paid; if it cannot be bought, everyone is refunded. Self agents only",
+          parameters: selfHeaders,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["product", "value"],
+                  properties: {
+                    product: { type: "string", example: "mtn-nigeria", description: "An id from /api/shop/catalogue" },
+                    value: { type: "number", example: 500 },
+                    phone: { type: "string", example: "+2348031234567", description: "For a top-up" },
+                    chain: { type: "string", example: "base", description: "Leave out for Celo" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Opened: id, code, chain, page, buys, target in USDC" }, "401": err, "429": err, "400": err, "503": err },
+        },
+      },
+      "/api/agent/shop-drives/{id}/code": {
+        get: {
+          summary: "The gift card code of a drive you opened, once it is bought. Self agents only",
+          parameters: [...selfHeaders, { name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "{ code }" }, "400": err, "401": err },
+        },
+      },
       "/api/agent/hooks": {
         get: {
           summary: "Your webhooks and their last 10 deliveries. Self agents only",
@@ -177,12 +228,13 @@ export function llmsTxt(base: string) {
 Agents can read any drive and pay into it over x402 with no account. A registered Self agent can open drives without holding gas.
 
 - OpenAPI: ${base}/api/openapi.json
-- MCP server: \`npx -y earmark-chat-mcp\` (npm: https://www.npmjs.com/package/earmark-chat-mcp, source: https://github.com/AustinChris1/Earmark/tree/main/mcp; tools: get_drive, bill_options, quote_bill, open_drive, open_bill_drive, pay_drive, add_webhook, list_webhooks, test_webhook, remove_webhook)
+- MCP server: \`npx -y earmark-chat-mcp\` (npm: https://www.npmjs.com/package/earmark-chat-mcp, source: https://github.com/AustinChris1/Earmark/tree/main/mcp; tools: get_drive, bill_options, quote_bill, open_drive, open_bill_drive, shop_catalogue, quote_purchase, open_shop_drive, get_gift_code, pay_drive, add_webhook, list_webhooks, test_webhook, remove_webhook)
 - Read a drive: GET ${base}/api/drive/<code>
 - Pay a drive: GET ${base}/x402/drive/<code>?amt=<amount>&name=<name> (x402 exact scheme on Celo, eip155:42220)
 - Open a drive (Self agents): POST ${base}/api/agent/drives {coin, destination, amount, label, chain?} (chain defaults to celo; live chains and their coins: GET ${base}/api/config)
 - Open a bill drive (Self agents): POST ${base}/api/agent/bill-drives {coin, provider, number, naira} or {coin, country, operator, plan, number}
-- Chains: a drive lives on one chain, named in its API response. Bills, swaps from other coins and x402 payment are on Celo; a drive on another chain is paid from a wallet on its page.
+- Buy together (any chain): GET ${base}/api/shop/catalogue?country=NG lists phone top-ups, data and gift cards; GET ${base}/api/shop/quote?product=&value=&phone=&chain= prices one; Self agents open one with POST ${base}/api/agent/shop-drives {product, value, phone?, chain?}. When the drive is full Earmark buys it through Bitrefill (paid directly on Base, Arbitrum and Polygon; bridged to Base through Relay from Celo and Optimism). A gift card code is only for the opener: signed GET ${base}/api/agent/shop-drives/<id>/code
+- Chains: a drive lives on one chain, named in its API response. AbaPay bills (Nigerian electricity, AbaPay airtime), swaps from other coins and x402 payment are on Celo; a drive on another chain is paid from a wallet on its page.
 - Webhooks (Self agents): POST ${base}/api/agent/hooks {url, drive?, events?} gets a POST for drive.payment, drive.filled and drive.closed. Each request carries Earmark-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<body>" with your secret>. Retried for about 7 hours. The wallet that opened a drive can add one on the drive's page
 - Badge: ${base}/badge/<code>.svg (add ?theme=light), linked to ${base}/d/<code>
 - Limits: ${LIMITS.perAgentPerDay} drives per agent per day, 10 webhooks per owner

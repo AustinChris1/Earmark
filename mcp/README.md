@@ -11,6 +11,10 @@ Use [Earmark](https://earmark.chat) from Claude, Cursor or any MCP client. An Ea
 | `quote_bill` | AbaPay's live price for a bill and the drive target. Nothing is paid | nothing |
 | `open_drive` | Open a drive locked to a wallet, on Celo (default), Base, Arbitrum, Polygon or Optimism. Earmark pays the gas | `SELF_AGENT_KEY` |
 | `open_bill_drive` | Open a drive for a bill. When it is full, Earmark pays the bill and refunds anything unused | `SELF_AGENT_KEY` |
+| `shop_catalogue` | What a country sells through Bitrefill: airtime, data and gift cards | nothing |
+| `quote_purchase` | What a drive on the chosen chain would collect, in USDC, for one of them | nothing |
+| `open_shop_drive` | Open a drive on any live chain that buys it through Bitrefill when it is full | `SELF_AGENT_KEY` |
+| `get_gift_code` | The code of a gift card a drive you opened bought | `SELF_AGENT_KEY` |
 | `pay_drive` | Pay into a Celo drive over x402. Spends real money from the payer wallet | `X402_PAYER_KEY` |
 | `add_webhook` | Get a signed POST when a drive is paid, fills or closes; for one drive or every drive the agent opens | `SELF_AGENT_KEY` |
 | `list_webhooks` | The agent's webhooks and their last deliveries | `SELF_AGENT_KEY` |

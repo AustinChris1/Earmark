@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Earmark MCP server. Gives any MCP client (Claude, Cursor, an agent framework) Earmark's tools:
- * read a drive, look up bills, quote one, open a drive or a bill drive, pay a drive over x402, and
- * get webhooks when a drive is paid, fills or closes.
+ * read a drive, look up bills, quote one, open a drive or a bill drive, buy airtime or a gift card
+ * through Bitrefill from any chain, pay a drive over x402, and get webhooks when a drive is paid,
+ * fills or closes.
  *
  * Reading and quoting need nothing. Opening needs SELF_AGENT_KEY, a registered Self agent's key:
  * Earmark checks the Self Agent ID on Celo and pays the gas. Paying needs X402_PAYER_KEY, a Celo
@@ -20,7 +21,7 @@ const earmark = new Earmark({
   payerKey: process.env.X402_PAYER_KEY,
 });
 
-const server = new McpServer({ name: "earmark", version: "0.3.0" });
+const server = new McpServer({ name: "earmark", version: "0.4.0" });
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
 const reply = async (work: () => Promise<unknown>): Promise<Result> => {
@@ -109,6 +110,64 @@ server.registerTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   (args) => reply(() => earmark.openBillDrive(args)),
+);
+
+const shopFields = {
+  product: z.string().describe("A product id from shop_catalogue, like mtn-nigeria or bolt-nigeria"),
+  value: z.number().positive().describe("Face value in the product's own currency, like 500 for ₦500"),
+  phone: z.string().optional().describe("The phone to top up, for airtime or data. International form, like +2348031234567"),
+  chain: z.string().optional().describe("Where the drive collects USDC: celo (default), base, arbitrum, polygon or optimism"),
+};
+
+server.registerTool(
+  "shop_catalogue",
+  {
+    title: "List what Earmark can buy",
+    description:
+      "What a country sells through Bitrefill: phone top-ups and data (kind topup) and gift cards for shops (kind gift), with the amounts each takes. Use search to narrow a long list, like 'uber' or 'food'.",
+    inputSchema: {
+      country: z.string().length(2).describe("Two-letter country code, like NG or US"),
+      kind: z.enum(["topup", "gift"]).optional(),
+      search: z.string().optional(),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  ({ country, kind, search }) => reply(() => earmark.shopCatalogue(country, kind, search)),
+);
+
+server.registerTool(
+  "quote_purchase",
+  {
+    title: "Quote a purchase",
+    description:
+      "Price a top-up or gift card and say what a drive on the chosen chain would collect, in USDC. Nothing is bought or opened. Also says whether buying is available right now.",
+    inputSchema: shopFields,
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  (args) => reply(() => earmark.quotePurchase(args)),
+);
+
+server.registerTool(
+  "open_shop_drive",
+  {
+    title: "Open a drive that buys something",
+    description:
+      "Open a drive on any live chain that buys a phone top-up or a gift card through Bitrefill once it is full. Unused money goes back to whoever paid; if it cannot be bought, everyone is refunded. Needs SELF_AGENT_KEY. Quote it first with quote_purchase.",
+    inputSchema: shopFields,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  (args) => reply(() => earmark.openShopDrive(args)),
+);
+
+server.registerTool(
+  "get_gift_code",
+  {
+    title: "Get a gift card's code",
+    description: "The code of a gift card bought by a drive this agent opened, once it is bought. Needs SELF_AGENT_KEY. Treat the code as secret.",
+    inputSchema: { code: z.string().min(1).describe("The drive's code or number") },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  ({ code }) => reply(() => earmark.giftCode(code)),
 );
 
 server.registerTool(

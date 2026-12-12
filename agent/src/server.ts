@@ -17,10 +17,11 @@ import { loadRound, roundGuard, roundPublic } from "./roundService.js";
 import { linkHandler, nonceHandler, sessionHandler, statusHandler } from "./verify.js";
 import { isTestDrive, pickFeatured } from "./featured.js";
 import { nextOpening, repeatFromWallet, stopFromWallet } from "./recurring.js";
-import { openBillDriveHandler, openDriveHandler } from "./agentApi.js";
+import { openBillDriveHandler, openDriveHandler, openShopDriveHandler, shopCodeHandler } from "./agentApi.js";
+import { attachPurchase, codeMessage, purchaseCode, purchasePublic, quoteShop, shopAttachMessage, shopCatalogue, shopUnavailable, SHOP } from "./shop.js";
 import { llmsTxt, openapi } from "./openapi.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
-import { failedBuyCalls, getBill, orderByToken, ordersForRepeat, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
+import { failedBuyCalls, getBill, getPurchase, orderByToken, ordersForRepeat, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
 import { changeOrder, confirmGrant, orderCoin, orderLink, orderView, ordersEnabled, prepareOrder, startOrder } from "./orders.js";
 import { buyEnabled, buyPausedUntil } from "./buy.js";
 import { maskNumber } from "./bills.js";
@@ -453,11 +454,81 @@ app.post("/api/drive/:id/receipt", async (req, res) => {
   }
 });
 
+// Buying together through Bitrefill, on any live chain: the catalogue, a live price, attaching the
+// purchase to the drive the opener just made from their wallet, and the gift card's code for that wallet.
+app.get("/api/shop/catalogue", async (req, res) => {
+  try {
+    const country = String(req.query.country ?? "").toUpperCase();
+    res.json({ country, items: await shopCatalogue(country) });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
+app.get("/api/shop/quote", async (req, res) => {
+  try {
+    const r = req.query as Record<string, string | undefined>;
+    const q = await quoteShop({ product: r.product ?? "", value: Number(r.value), phone: r.phone, chain: r.chain });
+    const why = await shopUnavailable(q.chain.key);
+    res.json({
+      kind: q.kind,
+      chain: q.chain.key,
+      chainName: q.chain.name,
+      token: q.coin.address,
+      decimals: q.coin.decimals,
+      coin: q.coin.symbol,
+      target: q.target.toString(),
+      targetHuman: formatUnits(q.target, q.coin.decimals),
+      usd: Math.round(q.usd * 100) / 100,
+      label: q.label,
+      what: q.what,
+      phone: q.phone,
+      payee: account.address,
+      paidOn: q.route.payOn,
+      bridged: q.route.bridge,
+      maxUsd: SHOP.maxUsd,
+      unavailable: why,
+      // The exact text the opener signs once the drive exists, with its id in place of {id}.
+      sign: shopAttachMessage(0, q).replace("#0", "#{id}"),
+    });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
+app.post("/api/shop", async (req, res) => {
+  try {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (!isHex(b.signature)) return res.status(400).json({ error: "Sign the message in your wallet." });
+    const q = await attachPurchase(
+      Number(b.driveId),
+      { product: String(b.product ?? ""), value: Number(b.value), phone: b.phone ? String(b.phone) : undefined },
+      b.signature as Hex,
+    );
+    res.json({ ok: true, label: q.label });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
+app.post("/api/drive/:id/code", async (req, res) => {
+  try {
+    const sig = (req.body ?? {}).signature;
+    const id = parseDriveRef(String(req.params.id)) ?? 0;
+    if (!isHex(sig)) return res.status(400).json({ error: "Sign the message in your wallet.", sign: codeMessage(id) });
+    res.json({ code: await purchaseCode(id, { signature: sig as Hex }) });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
 // Earmark for other agents: a machine-readable description, and opening drives for verified Self agents.
 app.get("/api/openapi.json", (_req, res) => res.json(openapi(env.PUBLIC_URL)));
 app.get("/llms.txt", (_req, res) => res.type("text/plain").send(llmsTxt(env.PUBLIC_URL)));
 app.post("/api/agent/drives", openDriveHandler);
 app.post("/api/agent/bill-drives", openBillDriveHandler);
+app.post("/api/agent/shop-drives", openShopDriveHandler);
+app.get("/api/agent/shop-drives/:id/code", shopCodeHandler);
 // Webhooks, and a progress badge any website can show.
 mountHooks(app);
 
@@ -545,6 +616,7 @@ app.get("/api/drive/:id", async (req, res) => {
     const onCelo = home.key === "celo";
     const local = await getDrive(id);
     const bill = await getBill(id);
+    const purchase = await getPurchase(id);
     const toAgent = onchain.destination.toLowerCase() === account.address.toLowerCase();
     const u = typeof req.query.u === "string" ? req.query.u : "";
     let you = null as null | { seq: number; count: number; paid: number; amount: string; dueAt: number };
@@ -590,8 +662,12 @@ app.get("/api/drive/:id", async (req, res) => {
             openedOnWeb: onchain.collector.toLowerCase() !== account.address.toLowerCase(),
           }
         : null,
-      // A drive that pays Earmark's wallet with no bill behind it: nothing would ever pay it out.
-      unattached: toAgent && !bill,
+      // A purchase through Bitrefill: what, for whom (masked), and how it went. Never the gift card code.
+      purchase: purchase
+        ? { ...purchasePublic(purchase), openedOnWeb: onchain.collector.toLowerCase() !== account.address.toLowerCase() }
+        : null,
+      // A drive that pays Earmark's wallet with nothing behind it: nothing would ever pay it out.
+      unattached: toAgent && !bill && !purchase,
       // Other coins this drive can be paid in; Earmark swaps them into the drive's coin on Textile.
       payOptions: onCelo ? payOptions(tokenByAddress(onchain.token)) : [],
       // Ripio serves this coin: the page builds the payer's on-ramp link with their own wallet, and

@@ -4,7 +4,7 @@ import { friendlyError, notify } from "../lib/notify";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { animated } from "@react-spring/web";
-import { ArrowRight, ChevronDown, Link2, Loader2, Lock, Plus, RefreshCw, Wallet, X, Zap } from "lucide-react";
+import { ArrowRight, ChevronDown, Gift, Link2, Loader2, Lock, Plus, RefreshCw, Search, ShoppingBag, Smartphone, Wallet, X, Zap } from "lucide-react";
 import { formatUnits, isAddress, parseAbi, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
 import { toDataSuffix } from "@celo/attribution-tags";
 import { CoinPicker } from "../components/CoinPicker";
@@ -16,7 +16,13 @@ import {
   SLOT,
   type ChainInfo,
   attachBill,
+  attachPurchase,
   coinName,
+  getShopCatalogue,
+  getShopQuote,
+  type ShopItem,
+  type ShopKind,
+  type ShopQuote,
   getBillProviders,
   getBillQuote,
   getConfig,
@@ -43,6 +49,7 @@ const EARMARK_ABI = parseAbi([
 ]);
 
 type BillDraft = { quote: BillQuote; choice: BillChoice };
+type ShopDraft = { quote: ShopQuote; product: string; value: number; phone?: string };
 
 function short(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -162,6 +169,8 @@ export function AppPage() {
   const [showClosed, setShowClosed] = useState(false);
   // A bill drive that opened but whose bill is not attached yet (the signature was declined, say).
   const [unattached, setUnattached] = useState<(BillDraft & { id: number }) | null>(null);
+  // The same for a purchase: the drive is open, what it buys is not signed for yet.
+  const [unattachedShop, setUnattachedShop] = useState<(ShopDraft & { id: number }) | null>(null);
   const navigate = useNavigate();
   const connectBtn = useLift(2);
   const chains = useMemo(() => (cfg ? chainsOf(cfg) : []), [cfg]);
@@ -370,6 +379,74 @@ export function AppPage() {
     }
   }
 
+  // The opener signs what the drive buys, so nobody else can point it at their own phone or card.
+  async function attachShop(p: ShopDraft & { id: number }) {
+    if (!cfg || !account) return;
+    const home = chains.find((c) => c.key === p.quote.chain);
+    if (!home) return;
+    setBusy("Sign to say what it buys");
+    toast.loading("Saying what the drive buys", { id: "attach", description: "Sign in your wallet. It costs nothing." });
+    const signature = await walletOn(home, account).signMessage({ account, message: p.quote.sign.replace("{id}", String(p.id)) });
+    await attachPurchase({ driveId: p.id, product: p.product, value: p.value, phone: p.phone, signature });
+    setUnattachedShop(null);
+    toast.success("Purchase drive ready", { id: "attach", description: `Drive ${driveCode(p.id)} buys it when it fills.` });
+    navigate(`/d/${driveCode(p.id)}`);
+  }
+
+  async function createShopDrive(b: ShopDraft) {
+    if (!cfg || !account) return;
+    if (b.quote.payee.toLowerCase() !== cfg.agent.toLowerCase()) return void notify.error("That price did not come from Earmark. Reload and try again.");
+    const home = chains.find((c) => c.key === b.quote.chain);
+    if (!home) return void notify.error("Earmark is not live on that chain any more. Reload and try again.");
+    setBusy("Opening the drive");
+    const t = notify.tx(`Opening "${b.quote.label}"`, home.explorer);
+    let sent: Hex | undefined;
+    let opened = false;
+    try {
+      await ensureChain({ chainId: home.id, rpcUrl: home.rpcUrl, explorer: home.explorer, name: home.name, native: home.native });
+      const wallet = walletOn(home, account);
+      const pub = publicOn(home);
+      const hash = await wallet.writeContract({
+        address: home.earmark,
+        abi: EARMARK_ABI,
+        functionName: "createDrive",
+        args: [b.quote.token, b.quote.payee, BigInt(b.quote.target), 0n, b.quote.label],
+        chain: viemChain(home),
+        dataSuffix: home.key === "celo" && cfg.tag ? toDataSuffix(cfg.tag) : undefined,
+      } as never);
+      sent = hash as Hex;
+      t.sent(sent);
+      const receipt = await pub.waitForTransactionReceipt({ hash: sent });
+      if (receipt.status !== "success") throw new Error("Opening the drive failed on chain. Nothing was created.");
+      const created = parseEventLogs({ abi: EARMARK_ABI, logs: receipt.logs, eventName: "DriveCreated" }).find(
+        (l) => l.address.toLowerCase() === home.earmark.toLowerCase(),
+      );
+      if (!created) throw new Error("The drive opened but Earmark could not read its number. Refresh the list.");
+      const pending = { ...b, id: driveIdOn(home, created.args.id) };
+      opened = true;
+      t.done("Drive created", `Drive ${driveCode(pending.id)} is open. One more signature says what it buys.`, sent);
+      setUnattachedShop(pending);
+      setShowNew(false);
+      await attachShop(pending);
+    } catch (e) {
+      if (opened) toast.error(friendlyError(e, "Could not say what the drive buys."), { id: "attach" });
+      else t.failed(e, "Could not open the drive.", sent);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function retryAttachShop() {
+    if (!unattachedShop) return;
+    try {
+      await attachShop(unattachedShop);
+    } catch (e) {
+      toast.error(friendlyError(e, "Could not say what the drive buys."), { id: "attach" });
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function retryAttach() {
     if (!unattached) return;
     try {
@@ -435,6 +512,21 @@ export function AppPage() {
           </div>
         )}
 
+        {unattachedShop && !busy && (
+          <div className="surface mt-4 rounded-2xl p-4 text-sm">
+            <p>
+              Drive {driveCode(unattachedShop.id)} is open, but what it buys is not signed for yet, so nobody should pay into it until it is.
+            </p>
+            <button
+              onClick={retryAttachShop}
+              className="pressable mt-3 rounded-xl px-4 py-2 font-semibold"
+              style={{ background: "var(--brand)", color: "var(--brand-ink)" }}
+            >
+              Sign to say what it buys
+            </button>
+          </div>
+        )}
+
         <AnimatePresence>
           {showNew && cfg && (
             <motion.div
@@ -444,7 +536,7 @@ export function AppPage() {
               transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
               className="overflow-hidden"
             >
-              <NewPanel cfg={cfg} onCancel={() => setShowNew(false)} onSubmit={createDrive} onBill={createBillDrive} />
+              <NewPanel cfg={cfg} onCancel={() => setShowNew(false)} onSubmit={createDrive} onBill={createBillDrive} onShop={createShopDrive} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -626,13 +718,15 @@ function NewPanel({
   onCancel,
   onSubmit,
   onBill,
+  onShop,
 }: {
   cfg: Config;
   onCancel: () => void;
   onSubmit: (f: { amount: string; symbol: string; destination: string; label: string; deadline: string; chain: string }) => void;
   onBill: (b: BillDraft) => void;
+  onShop: (b: ShopDraft) => void;
 }) {
-  const [kind, setKind] = useState<"address" | "bill">("address");
+  const [kind, setKind] = useState<"address" | "bill" | "shop">("address");
   return (
     <div className="surface mt-6 rounded-2xl p-6">
       <div className="flex items-center justify-between gap-3">
@@ -641,6 +735,7 @@ function NewPanel({
             [
               ["address", "Pay an address"],
               ["bill", "Pay a bill"],
+              ["shop", "Buy something"],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -661,6 +756,8 @@ function NewPanel({
       </div>
       {kind === "address" ? (
         <NewDriveForm cfg={cfg} onSubmit={onSubmit} />
+      ) : kind === "shop" ? (
+        <ShopDriveForm cfg={cfg} onSubmit={onShop} />
       ) : (
         <>
           {chainsOf(cfg).length > 1 && (
@@ -759,17 +856,29 @@ function NewDriveForm({
  * Which network the drive runs on. Everyone pays on the network it opens on, so each option says
  * what it holds; Celo is the only one with every coin and bills.
  */
-function ChainChoice({ chains, value, onChange }: { chains: ChainInfo[]; value: string; onChange: (key: string) => void }) {
+function ChainChoice({
+  chains,
+  value,
+  onChange,
+  describe,
+  hint = "Everyone pays on the network you pick. Choose the one the group's wallets already use.",
+}: {
+  chains: ChainInfo[];
+  value: string;
+  onChange: (key: string) => void;
+  describe?: (c: ChainInfo) => string;
+  hint?: string;
+}) {
   return (
     <fieldset className="mt-5">
       <legend className="text-sm font-semibold">Network</legend>
       <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
-        Everyone pays on the network you pick. Choose the one the group's wallets already use.
+        {hint}
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
         {chains.map((c) => {
           const on = c.key === value;
-          const coins = c.key === "celo" ? "Every coin, bills" : Object.values(c.tokens ?? {}).map((t) => coinName(t.symbol)).join(", ");
+          const coins = describe ? describe(c) : c.key === "celo" ? "Every coin, bills" : Object.values(c.tokens ?? {}).map((t) => coinName(t.symbol)).join(", ");
           return (
             <label
               key={c.key}
@@ -1109,6 +1218,291 @@ function BillDriveForm({ onSubmit }: { onSubmit: (b: BillDraft) => void }) {
           style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
         >
           Open bill drive
+        </button>
+      </div>
+    </>
+  );
+}
+
+// --- Buy something together through Bitrefill ----------------------------------------------------
+
+const SHOP_FIRST: Record<ShopKind, string[]> = {
+  topup: ["NG", "GH", "KE", "ZA", "US", "GB", "IN", "PH"],
+  gift: ["NG", "US", "GB", "CA", "DE", "ZA", "GH", "KE"],
+};
+const REGION = new Intl.DisplayNames(["en"], { type: "region" });
+const countryLabel = (code: string) => REGION.of(code) ?? code;
+const ALL_COUNTRIES = (() => {
+  const out: string[] = [];
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const a of A) for (const b of A) {
+    const code = a + b;
+    const name = REGION.of(code);
+    // Only real, current countries: a code Intl cannot name comes back unchanged.
+    if (name && name !== code && !/^(EU|EZ|UN|QO|XA|XB|ZZ|UK)$/.test(code)) out.push(code);
+  }
+  return out.sort((x, y) => countryLabel(x).localeCompare(countryLabel(y)));
+})();
+/** Bitrefill takes USDC on these chains; anything else is bridged to Base first. Mirrors agent/src/topups.ts. */
+const PAID_DIRECTLY = new Set(["base", "arbitrum", "polygon"]);
+const face = (value: number, currency: string) => {
+  const n = value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return currency === "NGN" ? `₦${n}` : currency === "USD" ? `$${n}` : currency === "GBP" ? `£${n}` : currency === "EUR" ? `€${n}` : `${n} ${currency}`;
+};
+
+function ShopDriveForm({ cfg, onSubmit }: { cfg: Config; onSubmit: (b: ShopDraft) => void }) {
+  const chains = chainsOf(cfg);
+  const [kind, setKind] = useState<ShopKind>("topup");
+  const [country, setCountry] = useState("NG");
+  const [items, setItems] = useState<ShopItem[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [search, setSearch] = useState("");
+  const [productId, setProductId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [value, setValue] = useState("");
+  const [chainKey, setChainKey] = useState(chains.find((c) => c.key === "base")?.key ?? chains[0].key);
+  const [quote, setQuote] = useState<ShopQuote | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [pricing, setPricing] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setItems(null);
+    setLoadError("");
+    setProductId("");
+    getShopCatalogue(country)
+      .then((r) => live && setItems(r.items))
+      .catch((e: Error) => live && setLoadError(e.message || "Could not load what Bitrefill sells there."));
+    return () => {
+      live = false;
+    };
+  }, [country]);
+
+  const mine = useMemo(() => (items ?? []).filter((i) => i.kind === kind), [items, kind]);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? mine.filter((i) => i.name.toLowerCase().includes(q) || i.categories.some((c) => c.includes(q))) : mine;
+  }, [mine, search]);
+  const item = mine.find((i) => i.id === productId) ?? null;
+
+  // Pick the first network for a top-up, so the form is never one empty select away from a price.
+  useEffect(() => {
+    if (kind === "topup" && mine.length && !mine.some((i) => i.id === productId)) setProductId(mine[0].id);
+    if (kind === "gift" && productId && !mine.some((i) => i.id === productId)) setProductId("");
+  }, [kind, mine]);
+  useEffect(() => setValue(""), [productId]);
+
+  const amount = Number(value);
+  const valueOk = !!item && Number.isFinite(amount) && amount > 0 && (item.packages.some((k) => k.value === amount) || (!!item.range && amount >= item.range.min && amount <= item.range.max));
+  const phoneOk = kind === "gift" || phone.replace(/\D/g, "").length >= 7;
+
+  useEffect(() => {
+    setQuote(null);
+    setQuoteError("");
+    if (!item || !valueOk || !phoneOk) return;
+    let live = true;
+    setPricing(true);
+    const t = setTimeout(() => {
+      getShopQuote({ product: item.id, value: amount, phone: kind === "topup" ? phone : undefined, chain: chainKey })
+        .then((q) => live && setQuote(q))
+        .catch((e: Error) => live && setQuoteError(e.message))
+        .finally(() => live && setPricing(false));
+    }, 450);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [item?.id, amount, valueOk, phone, phoneOk, chainKey]);
+
+  const home = chains.find((c) => c.key === chainKey) ?? chains[0];
+  const ready = !!quote && !quote.unavailable && valueOk && phoneOk;
+
+  return (
+    <>
+      <p className="mt-4 text-sm" style={{ color: "var(--text-muted)" }}>
+        Airtime and data in 150+ countries, or a gift card for a shop. The pool waits in Earmark's wallet on the chain you pick; when it is full, Earmark buys it from Bitrefill and sends back anything unused.
+      </p>
+      <div className="mt-4 grid gap-3">
+        <Segmented
+          label="What are you buying?"
+          value={kind}
+          options={[
+            ["topup", "Airtime or data"],
+            ["gift", "Gift card"],
+          ]}
+          onChange={(k) => {
+            setKind(k);
+            setSearch("");
+          }}
+        />
+
+        <select className="field" aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)}>
+          <optgroup label="Popular">
+            {SHOP_FIRST[kind].map((c) => (
+              <option key={c} value={c}>
+                {countryLabel(c)}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Every country">
+            {ALL_COUNTRIES.filter((c) => !SHOP_FIRST[kind].includes(c)).map((c) => (
+              <option key={c} value={c}>
+                {countryLabel(c)}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+
+        {loadError ? (
+          <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
+            {loadError}
+          </p>
+        ) : items === null ? (
+          <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-muted)" }}>
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading what Bitrefill sells in {countryLabel(country)}…
+          </p>
+        ) : !mine.length ? (
+          <p className="rounded-xl p-3 text-sm" style={{ background: "var(--bg-sunken)", color: "var(--text-muted)" }}>
+            Bitrefill sells no {kind === "topup" ? "airtime" : "gift cards"} in {countryLabel(country)} right now. Try another country.
+          </p>
+        ) : kind === "topup" ? (
+          <select className="field" aria-label="Network" value={productId} onChange={(e) => setProductId(e.target.value)}>
+            {mine.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div>
+            <div className="field flex items-center gap-2 py-0">
+              <Search className="h-4 w-4 shrink-0" style={{ color: "var(--text-muted)" }} aria-hidden />
+              <input
+                className="w-full bg-transparent py-3 outline-none"
+                aria-label="Search gift cards"
+                placeholder={`Search ${mine.length} gift cards: Uber, food, Bolt…`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <div className="mt-2 grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3" role="radiogroup" aria-label="Gift card">
+              {shown.slice(0, 48).map((i) => {
+                const on = i.id === productId;
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setProductId(i.id)}
+                    className="pressable truncate rounded-lg px-3 py-2 text-left text-sm"
+                    style={on ? { background: "var(--accent)", color: "var(--accent-ink)", fontWeight: 600 } : { border: "1px solid var(--line)" }}
+                    title={i.name}
+                  >
+                    {i.brand}
+                  </button>
+                );
+              })}
+              {!shown.length && (
+                <p className="col-span-full text-sm" style={{ color: "var(--text-muted)" }}>
+                  Nothing matches “{search}”.
+                </p>
+              )}
+            </div>
+            {shown.length > 48 && (
+              <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                Showing 48 of {shown.length}. Search to find the rest.
+              </p>
+            )}
+          </div>
+        )}
+
+        {item && kind === "topup" && (
+          <input
+            className="field tabular-nums"
+            inputMode="tel"
+            aria-label="Phone number to top up"
+            placeholder={`Phone number in ${countryLabel(country)}, e.g. ${country === "NG" ? "0803 123 4567" : "+… with the country code"}`}
+            autoComplete="off"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        )}
+
+        {item && (
+          <div>
+            {item.range && (
+              <div className="field flex items-center gap-2 py-0">
+                <span className="shrink-0 text-sm tabular-nums" style={{ color: "var(--text-muted)" }}>
+                  {item.currency}
+                </span>
+                <input
+                  className="w-full bg-transparent py-3 tabular-nums outline-none"
+                  inputMode="decimal"
+                  aria-label={`Amount in ${item.currency}`}
+                  placeholder={`${face(item.range.min, item.currency)} to ${face(item.range.max, item.currency)}`}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+                />
+              </div>
+            )}
+            {item.packages.length > 0 && (
+              <div className={`${item.range ? "mt-2 " : ""}flex flex-wrap gap-2`}>
+                {item.packages.slice(0, 12).map((k) => (
+                  <button
+                    key={`${k.value}-${k.label}`}
+                    type="button"
+                    onClick={() => setValue(String(k.value))}
+                    className="pressable rounded-full px-3 py-1 text-sm tabular-nums"
+                    style={amount === k.value ? { background: "var(--accent)", color: "var(--accent-ink)" } : { border: "1px solid var(--line)" }}
+                  >
+                    {Number.isFinite(Number(k.label)) ? face(k.value, item.currency) : k.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <ChainChoice
+          chains={chains}
+          value={home.key}
+          onChange={setChainKey}
+          hint="The group pays USDC on the network you pick. Choose the one their wallets already use."
+          describe={(c) => (PAID_DIRECTLY.has(c.key) ? "USDC · paid directly" : "USDC · bridged to Base")}
+        />
+
+        <div className="rounded-xl p-3 text-sm leading-relaxed" style={{ background: "var(--accent-soft)" }} aria-live="polite">
+          {quote ? (
+            quote.unavailable ? (
+              <p style={{ color: "var(--danger)" }}>{quote.unavailable}</p>
+            ) : (
+              <p>
+                Collects{" "}
+                <strong className="tabular-nums">
+                  {Number(quote.targetHuman).toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC
+                </strong>{" "}
+                on {quote.chainName} for {quote.what}
+                {quote.phone ? " of airtime" : " as a gift card"}. Bitrefill's price is about ${quote.usd.toFixed(2)}; the rest covers a rate move
+                {quote.bridged ? " and the one-second bridge to Base" : ""}, and comes back if unused.
+                {quote.kind === "gift" ? " Only you will see the code." : ""}
+              </p>
+            )
+          ) : (
+            <p style={{ color: quoteError ? "var(--danger)" : "var(--text-muted)" }}>
+              {quoteError || (pricing ? "Getting Bitrefill's price…" : "Pick what to buy to see what the drive will collect.")}
+            </p>
+          )}
+        </div>
+
+        <button
+          disabled={!ready}
+          onClick={() => quote && item && onSubmit({ quote, product: item.id, value: amount, phone: kind === "topup" ? phone : undefined })}
+          className="pressable inline-flex items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold disabled:opacity-50"
+          style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
+        >
+          {kind === "gift" ? <Gift className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
+          Open drive on {home.name}
         </button>
       </div>
     </>

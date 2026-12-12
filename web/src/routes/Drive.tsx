@@ -10,8 +10,10 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Gift,
   Globe,
   GraduationCap,
+  KeyRound,
   Home,
   Loader2,
   Lock,
@@ -43,7 +45,7 @@ import { RepeatPanel } from "../components/RepeatPanel";
 import { SharePanel } from "../components/SharePanel";
 import { ensureChain, viemChain } from "../lib/wallet";
 import { ChainMark } from "../components/ChainMark";
-import { coinName, getBillReceipt, getDrive, type BillReceipt, type ChainInfo, type Drive } from "../lib/api";
+import { codeMessage, coinName, getBillReceipt, getDrive, getGiftCode, type BillReceipt, type ChainInfo, type Drive } from "../lib/api";
 import { coinFace, coinIcon, COIN_FACES } from "../lib/coins";
 import { useLift } from "../lib/springs";
 import { driveCode } from "../lib/driveCode";
@@ -91,7 +93,10 @@ function sceneFor(drive: Drive): { img: string; alt: string; icon: LucideIcon } 
   if (drive.bill?.category === "INTERNATIONAL") {
     return { img: "/images/buenos-aires.webp", alt: "A street in Buenos Aires with a fruit stand", icon: Globe };
   }
-  if (drive.bill?.category === "AIRTIME" || /airtime|mtn|airtel|glo|9mobile/.test(label)) {
+  if (drive.purchase?.kind === "gift") {
+    return { img: "/images/friends.webp", alt: "Friends sitting together", icon: Gift };
+  }
+  if (drive.purchase?.kind === "topup" || drive.bill?.category === "AIRTIME" || /airtime|mtn|airtel|glo|9mobile/.test(label)) {
     return { img: "/images/phone-yellow.webp", alt: "A woman smiling at her phone", icon: Smartphone };
   }
   if (/school|fee|term|tuition/.test(label)) {
@@ -131,6 +136,7 @@ function pathMarks(drive: Drive): Mark[] {
   // Textile only while a swap is still on offer; a closed drive was never swapped into.
   if (drive.payOptions.length > 0 && !drive.closed) marks.push({ src: "/logos/textile.svg", name: "Textile" });
   if (drive.bill) marks.push({ src: "/logos/abapay.png", name: "AbaPay" });
+  if (drive.purchase) marks.push({ src: "/logos/bitrefill.png", name: "Bitrefill" });
   if (drive.ramp) marks.push({ src: "/logos/ripio.png", name: "Ripio" });
   if (drive.chat) marks.push({ src: "/logos/telegram.svg", name: "Telegram" });
   return marks;
@@ -197,6 +203,8 @@ export function DrivePage() {
   const [wallet, setWallet] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<BillReceipt | null>(null);
   const [receiptError, setReceiptError] = useState("");
+  const [giftCode, setGiftCode] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState("");
 
   // A wallet that is already connected (MiniPay, or a browser wallet that remembers the site) goes
   // into the on-ramp link, so bought pesos land where the payer will pay from.
@@ -487,6 +495,23 @@ export function DrivePage() {
     }
   }
 
+  // A gift card bought on the website: its code goes only to the wallet that opened the drive.
+  async function showCode() {
+    if (!drive || !chain) return;
+    setCodeError("");
+    try {
+      if (!window.ethereum) throw new Error("Open this page in the wallet that opened the drive.");
+      const [raw] = (await window.ethereum.request({ method: "eth_requestAccounts" })) as string[];
+      const account = getAddress(raw);
+      const w = createWalletClient({ chain, account, transport: custom(window.ethereum) });
+      const signature = await w.signMessage({ account, message: codeMessage(drive.id) });
+      setGiftCode((await getGiftCode(drive.id, signature)).code);
+    } catch (e) {
+      setCodeError(friendlyError(e, "Could not show the code."));
+      notify.error(e, "Could not show the code.");
+    }
+  }
+
   async function copyLink() {
     if (!drive) return;
     try {
@@ -518,11 +543,17 @@ export function DrivePage() {
   // The contract refuses payments after the closing date, so the page must not offer to take one.
   const expired = !!drive && !drive.closed && drive.deadline > 0 && Date.now() / 1000 > drive.deadline;
   // A bill's header says what is being paid; the number and amount sit under it instead of wrapping the title.
-  const heroTitle = drive?.bill ? drive.bill.provider : (drive?.label ?? "");
-  const heroDetail = drive?.bill ? `for ${drive.bill.number} · ${drive.bill.amountLabel}` : null;
+  const heroTitle = drive?.bill ? drive.bill.provider : drive?.purchase ? drive.purchase.product : (drive?.label ?? "");
+  const heroDetail = drive?.bill
+    ? `for ${drive.bill.number} · ${drive.bill.amountLabel}`
+    : drive?.purchase
+      ? drive.purchase.kind === "topup"
+        ? `top-up for ${drive.purchase.phone} · ${drive.purchase.amountLabel}`
+        : `gift card · ${drive.purchase.amountLabel}`
+      : null;
   const status = !drive
     ? null
-    : full || drive.bill?.status === "paid"
+    : full || drive.bill?.status === "paid" || drive.purchase?.status === "delivered"
       ? { text: "Fully paid", bg: "#56df7c", fg: "#0a0a08" }
       : drive.closed || expired
         ? { text: "Closed", bg: "rgb(255 255 255 / 0.18)", fg: "#ffffff" }
@@ -613,7 +644,7 @@ export function DrivePage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold" style={{ color: "var(--accent)" }}>
-                    {drive.bill ? "The pool waits at this address" : "Pays only to this address"}
+                    {drive.bill || drive.purchase ? "The pool waits at this address" : "Pays only to this address"}
                   </p>
                   <p className="mt-0.5 font-mono text-[15px] font-semibold">{shortAddress(drive.destination)}</p>
                   <p className="mt-0.5 font-mono text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
@@ -641,7 +672,7 @@ export function DrivePage() {
                       {copied ? "Copied" : "Copy"}
                     </button>
                   </div>
-                  {drive.bill && (
+                  {(drive.bill || drive.purchase) && (
                     <p className="mt-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
                       Pay with the button, or send this coin to the address above. A transfer counts when only one open drive can take it.
                     </p>
@@ -722,6 +753,69 @@ export function DrivePage() {
                 </div>
               )}
 
+
+              {drive.purchase && (() => {
+                const p = drive.purchase;
+                const paidOn = p.paidOn === home?.key ? home?.name : p.paidOn === "base" ? "Base" : p.paidOn;
+                const line =
+                  p.status === "delivered"
+                    ? p.kind === "topup"
+                      ? `Bought. It landed on ${p.phone}.`
+                      : p.openedOnWeb
+                        ? "Bought. Whoever opened this drive can see the code below."
+                        : "Bought. Whoever opened this drive can see the code in the group's chat."
+                    : p.status === "collecting"
+                      ? `This pool sits in Earmark's wallet until the drive is full. Then Earmark buys it from Bitrefill${paidOn && paidOn !== home?.name ? `, after a one-second bridge to ${paidOn}` : ` on ${home?.name ?? "this chain"}`}. Unused money comes back. If it cannot be bought, everyone is refunded.`
+                      : p.status === "buying"
+                        ? `Full. Earmark is buying it now${p.note ? `: ${p.note}` : "."} Do not pay it again.`
+                        : `Not bought. The money went back to the people who sent it${p.note ? `. ${p.note}` : "."}`;
+                return (
+                  <div className="mt-4 overflow-hidden rounded-xl text-sm leading-relaxed" style={{ border: "1px solid var(--line)" }}>
+                    <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ background: "var(--bg-sunken)" }}>
+                      <p className="flex min-w-0 items-center gap-2 text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+                        {p.kind === "gift" ? <Gift className="h-4 w-4 shrink-0" aria-hidden /> : <Smartphone className="h-4 w-4 shrink-0" aria-hidden />}
+                        {p.kind === "gift" ? "Gift card" : "Airtime or data"} · bought through Bitrefill
+                      </p>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-black/5">
+                        <img src="/logos/bitrefill.png" alt="Bitrefill" className="h-9 w-9 object-cover" />
+                      </span>
+                    </div>
+                    <div className="p-4">
+                      <p className="font-semibold">
+                        {p.product}, {p.amountLabel}
+                        {p.phone ? ` for ${p.phone}` : ""}
+                      </p>
+                      <p className="mt-1" style={{ color: "var(--text-muted)" }}>
+                        {line}
+                      </p>
+                      {p.hasCode && p.openedOnWeb && !giftCode && (
+                        <button
+                          type="button"
+                          onClick={showCode}
+                          className="pressable mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold"
+                          style={{ border: "1px solid var(--accent)", color: "var(--accent)" }}
+                        >
+                          <KeyRound className="h-4 w-4" /> I opened this drive: show the code
+                        </button>
+                      )}
+                      {giftCode && (
+                        <div className="mt-3 rounded-lg p-3" style={{ background: "var(--accent-soft)" }}>
+                          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            Only you can see this. Keep it private.
+                          </p>
+                          <p className="mt-1 select-all whitespace-pre-wrap break-words font-mono text-base font-semibold tracking-wide">{giftCode}</p>
+                        </div>
+                      )}
+                      {codeError && (
+                        <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
+                          {codeError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {chain && <RepeatPanel drive={drive} chain={chain} onChange={refresh} />}
 
               {target > 0n && (
@@ -735,6 +829,8 @@ export function DrivePage() {
                   <ArrowRightLeft className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
                   {drive.bill
                     ? "Waits in Earmark's wallet until the bill is paid"
+                    : drive.purchase
+                      ? "Waits in Earmark's wallet until it is bought"
                     : swapping
                       ? `Swapped to ${drive.token.symbol}, then paid to the address above`
                       : "Goes straight to the address above, in one transaction"}

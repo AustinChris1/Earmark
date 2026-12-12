@@ -48,6 +48,7 @@ import { driveCard, dueLabel, escape, exactAmount, fmt, memoTgId, mention, planT
 import { onDirectNote, type DirectNotice } from "./directService.js";
 import { evenSplit, splitSlots } from "./split.js";
 import { offrampUrl } from "./ripio.js";
+import { registerShop, shopReply, startShop } from "./shopBot.js";
 import {
   CB,
   MENU,
@@ -170,6 +171,7 @@ const KNOWN_COMMANDS = new Set([
   "menu",
   "split",
   "bill",
+  "shop",
   "abroad",
   "plan",
   "pay",
@@ -867,6 +869,14 @@ function registerHandlers(b: Bot) {
     await forgetMember(chatId(ctx), String(ctx.message.left_chat_member.id)).catch(() => {});
   });
 
+  // Buying through Bitrefill has its own buttons; registered before the catch-all callback handler.
+  registerShop(b, {
+    keyOf: (ctx) => pkey(chatId(ctx), ctx.from!.id),
+    requireHuman,
+    ask,
+    openDrive,
+  });
+
   b.command(["start", "help"], async (ctx) => {
     const inGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
     // Opened from "Pay my share automatically" by a member who had never messaged the bot privately.
@@ -885,6 +895,7 @@ function registerHandlers(b: Bot) {
       `Everything works from the buttons:`,
       `${MENU.new}: pick a coin, say how much, paste where it goes`,
       `${MENU.bill}: a phone top-up in 140+ countries, or electricity in Nigeria; Earmark pays it itself`,
+      `${MENU.shop}: airtime, data or a gift card, paid from Celo, Base, Arbitrum, Polygon or Optimism`,
       `${MENU.split}, ${MENU.pay}, ${MENU.tally}, ${MENU.remind}`,
       ``,
       `People abroad can pay in their own money: Argentine pesos, reais, naira or dollars.`,
@@ -966,6 +977,7 @@ function registerHandlers(b: Bot) {
     const text = plainAnswer(ctx.message.text, ctx.me?.username);
     if (!text) return next();
     const key = pkey(chatId(ctx), ctx.from.id);
+    if (await shopReply(ctx, text)) return;
     const draft = billDrafts.get(key);
     if (draft && BILL_FREE_TEXT.has(draft.step)) return billReply(ctx, key, draft, text);
     const p = pending.get(key);
@@ -1157,6 +1169,7 @@ function registerHandlers(b: Bot) {
   async function runMenuAction(ctx: Context, action: string) {
     if (action === "new") return startNewWizard(ctx);
     if (action === "bill") return startBillWizard(ctx);
+    if (action === "shop") return startShop(ctx);
     if (action === "abroad") return startAbroadWizard(ctx);
     if (action === "verify") return showVerify(ctx);
     if (action === "monthly") return showMonthly(ctx);

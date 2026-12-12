@@ -8,6 +8,7 @@ import { startScheduler } from "./scheduler.js";
 import { startX402Sweeper } from "./x402.js";
 import { resumeCorridor } from "./corridorService.js";
 import { startBillSweeper } from "./billService.js";
+import { startShopSweeper } from "./shop.js";
 import { startDirectScanner } from "./directService.js";
 import { migrate } from "./db.js";
 import { startAutopay } from "./autopay.js";
@@ -36,6 +37,7 @@ if (env.EARMARK_ADDRESS) {
   startX402Sweeper();
   void resumeCorridor();
   startBillSweeper();
+  startShopSweeper();
   startAutopay();
   startSelfTopup();
   startStandingOrder();
