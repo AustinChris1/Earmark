@@ -1,6 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { lookup as lookupCb, type LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { isIP, type LookupFunction } from "node:net";
 import { verifyMessage, type Address, type Hex } from "viem";
 import { readDrive } from "./chain.js";
 import { env, isLocal } from "./config.js";
@@ -53,6 +56,8 @@ export function isPublicIp(ip: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return false;
     if (a === 192 && b === 168) return false;
     if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 192 && b === 0) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
     return true;
   }
   if (v === 6) {
@@ -61,6 +66,8 @@ export function isPublicIp(ip: string): boolean {
     if (s.startsWith("fc") || s.startsWith("fd") || s.startsWith("fe8") || s.startsWith("fe9") || s.startsWith("fea") || s.startsWith("feb")) return false;
     const mapped = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
     if (mapped) return isPublicIp(mapped[1]);
+    // Any other IPv4-mapped or -translated form (::ffff:7f00:1, NAT64, 6to4, IPv4-compatible) can hide a private address.
+    if (s.startsWith("::ffff:") || s.startsWith("64:ff9b:") || s.startsWith("2002:") || /^::\d/.test(s)) return false;
     return true;
   }
   return false;
@@ -84,6 +91,50 @@ export async function checkHookUrl(raw: unknown): Promise<string> {
   if (!addrs.every((a) => isPublicIp(a.address))) throw err("That URL points at a private address. Earmark only sends to the public internet.");
   return url.toString();
 }
+
+/**
+ * The address check again, inside the connection itself: the socket only ever opens to an address
+ * that was checked in this same lookup, so a hostname that changes its answer between the check above
+ * and the request (DNS rebinding) still cannot reach a private address.
+ */
+const publicOnlyLookup: LookupFunction = (hostname, options, callback) => {
+  lookupCb(hostname, { ...options, all: true }, (e, addresses) => {
+    const list = (addresses ?? []) as LookupAddress[];
+    if (e) return (callback as (err: Error) => void)(e);
+    if (!list.length || !list.every((a) => isPublicIp(a.address))) {
+      return (callback as (err: Error) => void)(Object.assign(new Error("resolves to a private address"), { code: "EPRIVATE" }));
+    }
+    if (options.all) return (callback as (err: null, a: LookupAddress[]) => void)(null, list);
+    (callback as (err: null, a: string, f: number) => void)(null, list[0].address, list[0].family);
+  });
+};
+
+/** POSTs a delivery and returns the status code. No redirects are followed, and the body is not read. */
+function post(url: string, headers: Record<string, string>, body: string, timeoutMs: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const send = u.protocol === "http:" ? httpRequest : httpsRequest;
+    const req = send(
+      u,
+      {
+        method: "POST",
+        headers: { ...headers, "content-length": Buffer.byteLength(body).toString() },
+        timeout: timeoutMs,
+        ...(isLocal ? {} : { lookup: publicOnlyLookup }),
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("timed out")));
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/** How a delivery goes out; tests swap it for a recorder. */
+export const transport = { post, lookup: publicOnlyLookup };
 
 // --- Signing ---------------------------------------------------------------------------------------
 
@@ -236,26 +287,24 @@ async function deliverOne(d: Awaited<ReturnType<typeof dueDeliveries>>[number]) 
   let error: string | null = null;
   try {
     await checkHookUrl(hook.url);
-    const res = await fetch(hook.url, {
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(LIMITS.timeoutMs),
-      headers: {
+    code = await transport.post(
+      hook.url,
+      {
         "content-type": "application/json",
         "user-agent": "Earmark-Webhooks/1",
         "earmark-event": d.event,
         "earmark-delivery": d.id,
         "earmark-signature": signBody(hook.secret, d.body),
       },
-      body: d.body,
-    });
-    code = res.status;
-    if (res.status >= 200 && res.status < 300) {
+      d.body,
+      LIMITS.timeoutMs,
+    );
+    if (code >= 200 && code < 300) {
       await setDelivery(d.id, { status: "delivered", attempts: d.attempts + 1, last_code: code, last_error: null, delivered_at: now() });
       if (hook.fails) await setHookHealth(hook.id, 0, false);
       return;
     }
-    error = `answered ${res.status}`;
+    error = `answered ${code}`;
   } catch (e) {
     error = (e as Error).message.slice(0, 200);
   }

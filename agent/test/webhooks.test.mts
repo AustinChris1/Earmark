@@ -7,6 +7,8 @@ import {
   BACKOFF,
   checkHookUrl,
   deliverDue,
+  isPublicIp,
+  transport,
   emitDriveEvent,
   hookMessage,
   isPublicIp,
@@ -96,13 +98,13 @@ test("a payment queues a signed delivery for each hook that wants it, and only t
   assert.match(body.drive.page, /\/d\//);
 
   // Deliver: the first answer is a 500, so it is retried later; the receiver sees Earmark's signature.
-  const real = globalThis.fetch;
+  const real = transport.post;
   const seen: { url: string; headers: Record<string, string>; body: string }[] = [];
-  let answer = 500;
-  globalThis.fetch = (async (url: string, init: RequestInit) => {
-    seen.push({ url, headers: init.headers as Record<string, string>, body: String(init.body) });
-    return new Response("", { status: answer });
-  }) as typeof fetch;
+  const answer = 500;
+  transport.post = async (url, headers, body) => {
+    seen.push({ url, headers, body });
+    return answer;
+  };
   try {
     await deliverDue();
     const sent = seen.find((s) => s.body === mine.body)!;
@@ -114,7 +116,7 @@ test("a payment queues a signed delivery for each hook that wants it, and only t
     assert.equal(retry?.attempts, 1, "a failed delivery waits and tries again");
     assert.equal((await getHook(pay.id))?.fails, 1);
   } finally {
-    globalThis.fetch = real;
+    transport.post = real;
   }
   await removeHook("wallet:0xfeed", pay.id);
   await removeHook("wallet:0xfeed", closed.id);
@@ -132,4 +134,18 @@ test("the badge escapes the label and shows progress", () => {
   assert.ok(svg.includes("250 of 1,000 USDT"));
   assert.ok(!svg.includes("<rent>"));
   assert.ok(badgeSvg({ label: "Done", raised: 10, target: 10, coin: "USDC", chain: "Base", closed: false, theme: "light" }).includes(">Full<"));
+});
+
+test("addresses that hide a private network are never public", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.0.1", "172.16.0.1", "100.64.0.1", "192.0.0.1", "198.18.0.1", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "64:ff9b::7f00:1", "2002:7f00:1::", "::127.0.0.1"]) {
+    assert.equal(isPublicIp(ip), false, ip);
+  }
+  for (const ip of ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"]) assert.equal(isPublicIp(ip), true, ip);
+});
+
+test("the connection itself refuses a name that resolves to a private address", async () => {
+  const r = await new Promise<{ e: Error | null }>((resolve) =>
+    transport.lookup("localhost", { all: true }, (e) => resolve({ e: e as Error | null })),
+  );
+  assert.match(String(r.e?.message), /private address/);
 });

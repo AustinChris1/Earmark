@@ -16,3 +16,11 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - askbots@0.2.0
+
+# Patched versions of packages that come in through other libraries (pnpm audit, 12 Dec 2026).
+overrides:
+  body-parser: ^2.4.0
+  proxy-addr: ^2.0.8
+  fast-uri: ^3.1.9
+  qs: ^6.16.1
+  "ws@>=8.0.0 <8.23.0": ^8.23.0

@@ -98,6 +98,29 @@ app.use(
   }),
 );
 
+// A cap per address on the API, so one client cannot run up AbaPay quotes, chain reads or database rows
+// for everyone. Generous enough that a drive page polling every few seconds never meets it.
+const RATE = { windowMs: 60_000, get: 240, post: 30 };
+const hits = new Map<string, { at: number; get: number; post: number }>();
+setInterval(() => {
+  const cutoff = Date.now() - RATE.windowMs;
+  for (const [k, v] of hits) if (v.at < cutoff) hits.delete(k);
+}, RATE.windowMs).unref();
+app.use(["/api", "/x402", "/badge"], (req, res, next) => {
+  if (req.path === "/health") return next();
+  const key = req.ip ?? "unknown";
+  const t = Date.now();
+  let h = hits.get(key);
+  if (!h || t - h.at > RATE.windowMs) hits.set(key, (h = { at: t, get: 0, post: 0 }));
+  const write = req.method !== "GET" && req.method !== "HEAD";
+  const used = write ? ++h.post : ++h.get;
+  if (used > (write ? RATE.post : RATE.get)) {
+    res.setHeader("Retry-After", String(Math.ceil((h.at + RATE.windowMs - t) / 1000)));
+    return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
+  }
+  next();
+});
+
 // The round gate runs before any x402 price, so an unsigned agent gets 401 and never a 402.
 app.use(agentGate);
 app.use(roundGuard);

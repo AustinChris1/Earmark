@@ -687,13 +687,13 @@ async function sendPersonalLink(ctx: Context, d: DriveRow) {
     const next = await nextInstalment(d.id, me);
     const { total, paid } = await planCountFor(d.id, me);
     if (total && !next) {
-      return ctx.reply(`${name}, you have paid all ${total} instalments for <b>${escape(d.label)}</b>. Thank you.`, HTML);
+      return ctx.reply(`${escape(name)}, you have paid all ${total} instalments for <b>${escape(d.label)}</b>. Thank you.`, HTML);
     }
     if (next) {
       const human = formatUnits(BigInt(next.amount), token.decimals);
       return replyWithPayLink(
         ctx,
-        `${name} — instalment <b>${next.seq} of ${total}</b>, ${fmt(next.amount, token)} (${dueLabel(next.due_at)}). ${paid} paid so far.${agentPayLine(d, token, me, name, human)}`,
+        `${escape(name)} — instalment <b>${next.seq} of ${total}</b>, ${fmt(next.amount, token)} (${dueLabel(next.due_at)}). ${paid} paid so far.${agentPayLine(d, token, me, name, human)}`,
         payLink(d.id, me, name, human),
       );
     }
@@ -702,7 +702,7 @@ async function sendPersonalLink(ctx: Context, d: DriveRow) {
   const share = (await sharesFor(d.id)).find((s) => s.tg_id === me || s.tg_id === name);
   const human = share ? formatUnits(BigInt(share.amount), token.decimals) : undefined;
   const hint = share ? `Your share is ${fmt(share.amount, token)}.` : "Pay any amount toward this drive.";
-  return replyWithPayLink(ctx, `${name} — ${hint}${agentPayLine(d, token, me, name, human)}`, payLink(d.id, me, name, human));
+  return replyWithPayLink(ctx, `${escape(name)} — ${hint}${agentPayLine(d, token, me, name, human)}`, payLink(d.id, me, name, human));
 }
 
 async function showVerify(ctx: Context) {
