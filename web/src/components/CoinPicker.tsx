@@ -80,6 +80,7 @@ export function CoinPicker({
   payable,
   collects,
   label,
+  hint,
 }: {
   symbols: string[];
   value: string;
@@ -89,6 +90,8 @@ export function CoinPicker({
   /** The coin this drive collects, so a refusal can name it. */
   collects?: string;
   label: string;
+  /** A line under the coins that replaces the default one. */
+  hint?: string;
 }) {
   const searchId = useId();
   const listId = useId();
@@ -116,26 +119,36 @@ export function CoinPicker({
   }
 
   const faded = shown.some((s) => paySet && !paySet.has(s));
+  // A handful of coins fit on one line; searching them would only add a box to read past.
+  const searchable = ordered.length > 3;
 
   return (
     <div>
-      <label className="text-sm" style={{ color: "var(--text-muted)" }} htmlFor={searchId}>
-        {label}
-      </label>
-      <input
-        id={searchId}
-        className="field mt-2"
-        placeholder={`Search ${ordered.length} coins`}
-        aria-label={label}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setNote(null);
-        }}
-        autoComplete="off"
-      />
+      {searchable ? (
+        <>
+          <label className="text-sm" style={{ color: "var(--text-muted)" }} htmlFor={searchId}>
+            {label}
+          </label>
+          <input
+            id={searchId}
+            className="field mt-2"
+            placeholder={`Search ${ordered.length} coins`}
+            aria-label={label}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setNote(null);
+            }}
+            autoComplete="off"
+          />
+        </>
+      ) : (
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+          {label}
+        </p>
+      )}
       <div id={listId} role="listbox" aria-label={label} className="mt-2 flex flex-wrap gap-1.5 p-0.5">
         {shown.length === 0 && (
           <p className="px-1 py-2 text-sm" style={{ color: "var(--text-muted)" }}>
@@ -146,9 +159,9 @@ export function CoinPicker({
           <CoinCell key={s} symbol={s} picked={s === value} blocked={!!paySet && !paySet.has(s)} onPick={() => pick(s)} />
         ))}
       </div>
-      {(note || (paySet && !query.trim()) || faded) && (
+      {(note || hint || (searchable && paySet && !query.trim()) || faded) && (
         <p className="mt-2 text-xs" style={{ color: note ? "var(--text)" : "var(--text-muted)" }}>
-          {note ?? (faded ? "Faded coins are not accepted on this drive." : "These can pay this drive. Search if you hold another coin.")}
+          {note ?? hint ?? (faded ? "Faded coins are not accepted on this drive." : "These can pay this drive. Search if you hold another coin.")}
         </p>
       )}
     </div>

@@ -30,6 +30,10 @@ On a bill drive, unused money comes back after the provider is paid. If the bill
 
 Any Celo wallet with a browser or a connect button: MetaMask, Rabby, Valora and MiniPay's injected wallet. Twenty six Celo stablecoins, each checked on chain before it was listed: the dollar coins (USDT, USDC, USAT, USDm), cNGN and NGNm for naira, IDRX for rupiah, the Mento local currencies (KESm, GHSm, ZARm, XOFm, BRLm, COPm and more) and Ripio's wFIAT for Latin America (wARS, wBRL, wMXN, wCOP, wPEN, wCLP). A drive is opened in one token. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos (wARS), reais (wBRL), Colombian pesos (wCOP), naira (cNGN) or rupiah (IDRX), and Earmark swaps those in. The pay page opens on the coins that can pay that drive. Search finds the rest and says when one is not accepted. Earmark is not yet listed in MiniPay Discover, so open the pay link in MiniPay's browser rather than through a Discover wrapper.
 
+## Which chains does Earmark run on?
+
+Celo, today. The code also runs on Base, Arbitrum and Polygon, and each one switches on when its contract is deployed. When there is more than one, opening a drive asks which network it should run on, and everyone pays on that network. Celo is the only one with every coin, bills and paying in another currency; elsewhere a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. MiniPay works on Celo only, so a drive on another network is paid from MetaMask, Coinbase Wallet or another wallet that has it.
+
 ## Can a group pay on a date?
 
 Yes. `/round` locks an address and a date. On that date, USD₮ the round tracked is paid only to that address, in the coin the round names: USD₮, USA₮, USDC, cNGN, wARS, wBRL, wCOP or IDRX. An agent paying the seat needs a Self Agent ID. An Altana session can fund the same round, inside a daily cap, until the session expires. The rest of the agent wallet is not used.

@@ -37,6 +37,8 @@ services:
         value: celo_75d27c717f3d
       - key: EARMARK_ADDRESS
         value: "0x93316de31b4f891c56cf3b65a3f96aa6b04192ae"
+      # Other chains go live when their address is set (EARMARK_ADDRESS_BASE, START_BLOCK_BASE, and
+      # the same for ARBITRUM and POLYGON). Add them in the dashboard after a deploy.
       - key: ERC8004_AGENT_ID
         value: "9806"
       # Set these in the Render dashboard; never commit them.

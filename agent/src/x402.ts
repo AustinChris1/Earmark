@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireCelo } from "./chains.js";
 import type { RequestHandler, Request, Response } from "express";
 import { paymentMiddlewareFromConfig } from "@x402/express";
 import { HTTPFacilitatorClient, type HTTPRequestContext } from "@x402/core/server";
@@ -37,6 +38,7 @@ export const MIN_PAYMENT = (decimals: number) => 10n ** BigInt(Math.max(decimals
 async function quote(path: string, amt: string | undefined) {
   const id = driveIdFrom(path);
   if (!id) throw new Error("No drive id in path.");
+  requireCelo(id, "Paying over x402");
   const drive = await readDrive(BigInt(id));
   if (drive.destination === "0x0000000000000000000000000000000000000000") throw new Error(`Drive ${id} does not exist.`);
   // the forward would revert after the payer's money had already settled to the agent

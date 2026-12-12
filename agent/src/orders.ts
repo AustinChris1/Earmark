@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { requireCelo } from "./chains.js";
 import { encodeFunctionData, formatUnits, getAddress, isAddress, parseAbi, parseUnits, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { account, contributeFromAgent, pastDeadline, publicClient, readDrive, refundFromAgent } from "./chain.js";
@@ -147,6 +148,7 @@ export async function startOrder(repeatId: number, who: { tgId: string | null; n
   if (!ordersEnabled()) throw new Error("Standing orders are not switched on here yet.");
   const r = await getRepeat(repeatId);
   if (!r || r.stopped_at) throw new Error("That monthly collection has stopped.");
+  requireCelo(r.source_drive, "Paying a share automatically");
   const name = who.name.replace(/[:\n\r]/g, " ").trim().slice(0, 30);
   if (name.length < 2) throw new Error("Give a name the group will recognise.");
   if (who.tgId) {

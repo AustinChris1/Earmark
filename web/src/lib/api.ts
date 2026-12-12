@@ -2,6 +2,27 @@ import type { Address } from "viem";
 
 export type TokenInfo = { symbol: string; address: Address; decimals: number; feeCurrency: Address | null };
 
+/** A chain Earmark runs on: what a browser needs to talk to its contract. */
+export type ChainInfo = {
+  key: string;
+  id: number;
+  name: string;
+  native: { name: string; symbol: string; decimals: number };
+  rpcUrl: string;
+  explorer: string;
+  explorerName: string;
+  earmark: Address;
+  color: string;
+  /** Drives on this chain are numbered from slot × 2^28. */
+  slot: number;
+  tokens?: Record<string, TokenInfo>;
+};
+
+export const SLOT = 2 ** 28;
+/** Earmark's number for drive `local` on `chain`. Celo is slot 0, so its numbers are unchanged. */
+export const driveIdOn = (chain: Pick<ChainInfo, "slot">, local: number | bigint) => chain.slot * SLOT + Number(local);
+export const onchainIdOf = (id: number) => BigInt(id % SLOT);
+
 export type Payment = { tx: string; payer: Address; name: string; amount: string; block: number };
 
 export type Instalment = { seq: number; count: number; paid: number; amount: string; dueAt: number };
@@ -21,6 +42,10 @@ export type Drive = {
   closed: boolean;
   earmark: Address;
   tag: string;
+  /** The chain the drive lives on. Older servers leave it out, which means Celo. */
+  chain?: ChainInfo;
+  /** The number the drive's own contract knows it by: the same as `id` on Celo. */
+  onchainId?: string;
   chainId: number;
   rpcUrl: string;
   explorer: string;
@@ -145,6 +170,8 @@ export type Stats = {
   featured: { id: number; label: string } | null;
   agent: Address;
   earmark: Address;
+  /** Names of the chains Earmark is live on, Celo first. */
+  chains?: string[];
 };
 
 async function get<T>(url: string): Promise<T> {
@@ -160,6 +187,9 @@ export const getStats = () => get<Stats>(`/api/stats`);
 
 export type DriveSummary = {
   id: number;
+  /** The chain's key ("celo", "base"…). */
+  chain?: string;
+  onchainId?: string;
   label: string;
   token: TokenInfo;
   destination: Address;

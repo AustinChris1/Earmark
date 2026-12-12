@@ -15,6 +15,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { toDataSuffix } from "@celo/attribution-tags";
 import { env, isLocal, LOCAL_CHAIN_ID } from "./config.js";
 import { buyRpcFetch } from "./buy.js";
+import { celoChain, chainOfDrive, driveIdOn, liveChains, onchainId, type ChainDef, type ChainKey } from "./chains.js";
 
 export const EARMARK_ABI = parseAbi([
   "struct Drive { address token; address destination; address collector; uint256 target; uint256 raised; uint64 deadline; bool closed; string label; }",
@@ -37,6 +38,7 @@ export const ERC20_ABI = parseAbi([
   "function decimals() view returns (uint8)",
 ]);
 
+// Kept as Celo's own type (not a generic chain) so fee currencies stay typed.
 export const chain = isLocal ? { ...celo, id: LOCAL_CHAIN_ID, name: "Hardhat" } : celo;
 export const account = privateKeyToAccount(env.AGENT_PRIVATE_KEY);
 
@@ -86,6 +88,41 @@ export const publicClient = createPublicClient({ chain, transport });
 const writeTransport = isLocal || endpoints.length < 2 ? sendsOnce(http(env.CELO_RPC_URL)) : fallback(endpoints.map((u) => sendsOnce(http(u))));
 export const walletClient = createWalletClient({ chain, account, transport: writeTransport });
 
+/**
+ * The clients for one chain. Celo's are the ones above, unchanged. Another chain gets its own pair
+ * the first time a drive there needs one; the agent's key is the same on every chain, and gas there
+ * is paid in that chain's own coin.
+ */
+type Clients = { def: ChainDef; pub: typeof publicClient; wallet: typeof walletClient; earmark: Address };
+const clientCache = new Map<ChainKey, Clients>();
+export function clientsFor(def: ChainDef): Clients {
+  if (!def.earmark) throw new Error(`Earmark is not on ${def.name} yet.`);
+  const hit = clientCache.get(def.key);
+  if (hit && hit.earmark === def.earmark) return hit;
+  let made: Clients;
+  if (def.key === "celo") {
+    made = { def, pub: publicClient, wallet: walletClient, earmark: def.earmark };
+  } else {
+    const read = def.rpc.length > 1 ? fallback(def.rpc.map((u) => http(u))) : http(def.rpc[0]);
+    const write = def.rpc.length > 1 ? fallback(def.rpc.map((u) => sendsOnce(http(u)))) : sendsOnce(http(def.rpc[0]));
+    made = {
+      def,
+      pub: createPublicClient({ chain: def.viem, transport: read }) as unknown as typeof publicClient,
+      wallet: createWalletClient({ chain: def.viem, account, transport: write }) as unknown as typeof walletClient,
+      earmark: def.earmark,
+    };
+  }
+  clientCache.set(def.key, made);
+  return made;
+}
+
+/** The chain and clients behind an Earmark drive number. */
+function forDrive(id: bigint | number): Clients & { local: bigint } {
+  const def = chainOfDrive(id);
+  if (!def) throw new Error(`There is no drive ${id}.`);
+  return { ...clientsFor(def), local: onchainId(id) };
+}
+
 // Every agent transaction carries the hackathon attribution tag.
 export const tagSuffix: Hex | undefined = env.ATTRIBUTION_TAG ? toDataSuffix(env.ATTRIBUTION_TAG) : undefined;
 // Gas token: set AGENT_FEE_CURRENCY to a fee adapter to pay gas in a stablecoin, otherwise gas is paid in CELO.
@@ -96,13 +133,14 @@ export const agentFeeCurrency: Address | undefined = env.AGENT_FEE_CURRENCY
 const tokenCache = new Map<string, { symbol: string; address: Address; decimals: number; feeCurrency: null }>();
 
 // Falls back to reading ERC20 metadata for tokens outside the known list, such as a local test token.
-export async function readTokenInfo(address: Address) {
-  const key = address.toLowerCase();
+export async function readTokenInfo(address: Address, def: ChainDef = celoChain()) {
+  const key = `${def.key}:${address.toLowerCase()}`;
   const hit = tokenCache.get(key);
   if (hit) return hit;
+  const pub = def.key === "celo" ? publicClient : clientsFor(def).pub;
   const [symbol, decimals] = await Promise.all([
-    publicClient.readContract({ address, abi: ERC20_ABI, functionName: "symbol" }),
-    publicClient.readContract({ address, abi: ERC20_ABI, functionName: "decimals" }),
+    pub.readContract({ address, abi: ERC20_ABI, functionName: "symbol" }),
+    pub.readContract({ address, abi: ERC20_ABI, functionName: "decimals" }),
   ]);
   const info = { symbol, address, decimals: Number(decimals), feeCurrency: null as null };
   tokenCache.set(key, info);
@@ -114,25 +152,31 @@ export function requireEarmark(): Address {
   return env.EARMARK_ADDRESS;
 }
 
+/** Opens a drive on `chain` (Celo unless said otherwise) and returns Earmark's number for it. */
 export async function createDriveOnchain(args: {
   token: Address;
   destination: Address;
   target: bigint;
   deadline: bigint;
   label: string;
+  chain?: ChainDef;
 }): Promise<{ id: bigint; hash: Hex }> {
-  const hash = await walletClient.writeContract({
-    address: requireEarmark(),
+  const def = args.chain ?? celoChain();
+  if (def.key === "celo") requireEarmark();
+  const c = clientsFor(def);
+  const celoTx = def.key === "celo";
+  const hash = await c.wallet.writeContract({
+    address: c.earmark,
     abi: EARMARK_ABI,
     functionName: "createDrive",
     args: [args.token, args.destination, args.target, args.deadline, args.label],
-    dataSuffix: tagSuffix,
-    feeCurrency: agentFeeCurrency,
-  });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    dataSuffix: celoTx ? tagSuffix : undefined,
+    feeCurrency: celoTx ? agentFeeCurrency : undefined,
+  } as never);
+  const receipt = await c.pub.waitForTransactionReceipt({ hash });
   const [log] = parseEventLogs({ abi: EARMARK_ABI, eventName: "DriveCreated", logs: receipt.logs });
   if (!log) throw new Error(`DriveCreated not found in ${hash}`);
-  return { id: log.args.id, hash };
+  return { id: BigInt(driveIdOn(def, log.args.id)), hash };
 }
 
 const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
@@ -174,52 +218,59 @@ export async function contributeFromAgent(
   memo: string,
   opts: { celoGas?: boolean; onSent?: (hash: Hex) => void | Promise<void> } = {},
 ): Promise<Hex> {
-  const earmark = requireEarmark();
+  const c = forDrive(id);
+  const earmark = c.earmark;
+  const onCelo = c.def.key === "celo";
+  const pub = c.pub;
+  const wallet = c.wallet;
+  const suffix = onCelo ? tagSuffix : undefined;
   // An x402 settlement lands the exact amount, so paying gas out of the same token would leave the
   // forward short by the fee. When there is no spare, gas comes from CELO instead.
-  const balance = await publicClient.readContract({ address: token, abi: ERC20_ABI, functionName: "balanceOf", args: [account.address] });
-  const feeCurrency = !opts.celoGas && balance - amount >= amount / 10n ? agentFeeCurrency : undefined;
-  const allowance = await publicClient.readContract({
+  const balance = await pub.readContract({ address: token, abi: ERC20_ABI, functionName: "balanceOf", args: [account.address] });
+  const feeCurrency = onCelo && !opts.celoGas && balance - amount >= amount / 10n ? agentFeeCurrency : undefined;
+  const allowance = await pub.readContract({
     address: token,
     abi: ERC20_ABI,
     functionName: "allowance",
     args: [account.address, earmark],
   });
   if (allowance < amount) {
-    const approveHash = await walletClient.writeContract({
+    const approveHash = await wallet.writeContract({
       address: token,
       abi: ERC20_ABI,
       functionName: "approve",
       args: [earmark, amount],
-      dataSuffix: tagSuffix,
+      dataSuffix: suffix,
       feeCurrency,
-    });
-    await publicClient.waitForTransactionReceipt({ hash: approveHash });
+    } as never);
+    await pub.waitForTransactionReceipt({ hash: approveHash });
   }
-  const hash = await walletClient.writeContract({
+  const hash = await wallet.writeContract({
     address: earmark,
     abi: EARMARK_ABI,
     functionName: "contribute",
-    args: [id, amount, memo],
-    dataSuffix: tagSuffix,
+    args: [c.local, amount, memo],
+    dataSuffix: suffix,
     feeCurrency,
-  });
+  } as never);
   // Persist the hash before waiting, so a crash cannot contribute the same transfer twice.
   if (opts.onSent) await opts.onSent(hash);
-  await publicClient.waitForTransactionReceipt({ hash });
+  await pub.waitForTransactionReceipt({ hash });
   return hash;
 }
 
 export async function closeDriveOnchain(id: bigint): Promise<Hex> {
-  const hash = await walletClient.writeContract({
-    address: requireEarmark(),
+  const c = forDrive(id);
+  const onCelo = c.def.key === "celo";
+  const hash = await c.wallet.writeContract({
+    address: c.earmark,
     abi: EARMARK_ABI,
     functionName: "close",
-    args: [id],
-    dataSuffix: tagSuffix,
-    feeCurrency: agentFeeCurrency,
-  });
-  await publicClient.waitForTransactionReceipt({ hash });
+    args: [c.local],
+    dataSuffix: onCelo ? tagSuffix : undefined,
+    feeCurrency: onCelo ? agentFeeCurrency : undefined,
+  } as never);
+  await c.pub.waitForTransactionReceipt({ hash });
   return hash;
 }
 
@@ -235,22 +286,30 @@ export async function isVerifiedHuman(address: Address): Promise<boolean> {
   return balance > 0n;
 }
 
-export async function driveCount(): Promise<bigint> {
-  return publicClient.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "driveCount" });
+export async function driveCount(def: ChainDef = celoChain()): Promise<bigint> {
+  if (def.key === "celo") return publicClient.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "driveCount" });
+  const c = clientsFor(def);
+  return c.pub.readContract({ address: c.earmark, abi: EARMARK_ABI, functionName: "driveCount" });
 }
 
 // Reads the most recent drives straight from chain, newest first, so the dashboard needs no index.
+// Every live chain is read; a chain whose endpoint is down is left out rather than failing the list.
 export async function listDrives(limit = 100) {
-  const count = Number(await driveCount());
-  const ids: number[] = [];
-  for (let i = count; i > 0 && ids.length < limit; i--) ids.push(i);
-  const rows = await Promise.all(
-    ids.map(async (id) => {
-      const d = await readDrive(BigInt(id));
-      return { id, ...d };
+  const perChain = await Promise.all(
+    liveChains().map(async (def) => {
+      try {
+        const count = Number(await driveCount(def));
+        const ids: number[] = [];
+        for (let i = count; i > 0 && ids.length < limit; i--) ids.push(driveIdOn(def, i));
+        return await Promise.all(ids.map(async (id) => ({ id, chain: def.key, ...(await readDrive(BigInt(id))) })));
+      } catch (e) {
+        if (def.key === "celo") throw e;
+        console.error(`listDrives ${def.key}:`, (e as Error).message);
+        return [];
+      }
     }),
   );
-  return rows.filter((d) => d.destination !== "0x0000000000000000000000000000000000000000");
+  return perChain.flat().filter((d) => d.destination !== "0x0000000000000000000000000000000000000000");
 }
 
 /** The contract refuses contributions after a drive's deadline, so past it a drive is as good as closed. */
@@ -259,13 +318,24 @@ export function pastDeadline(d: { deadline: bigint | number }): boolean {
   return at > 0 && Date.now() / 1000 > at;
 }
 
+const ZERO = "0x0000000000000000000000000000000000000000" as Address;
+/** What the contract answers for a drive that does not exist, for numbers no live chain owns. */
+const NO_DRIVE = { token: ZERO, destination: ZERO, collector: ZERO, target: 0n, raised: 0n, deadline: 0n, closed: false, label: "" };
+
 export async function readDrive(id: bigint) {
-  return publicClient.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "drive", args: [id] });
+  const def = chainOfDrive(id);
+  if (!def || def.key === "celo") {
+    if (!def) return { ...NO_DRIVE };
+    return publicClient.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "drive", args: [id] });
+  }
+  if (!def.earmark) return { ...NO_DRIVE };
+  const c = clientsFor(def);
+  return c.pub.readContract({ address: c.earmark, abi: EARMARK_ABI, functionName: "drive", args: [onchainId(id)] });
 }
 
 /** The same read from Chainstack's node, bought through buy (and paid by Agent Vault first). Null when buy is off. */
 export async function readDrivePaid(id: bigint) {
-  if (!paidNode.length) return null;
+  if (!paidNode.length || chainOfDrive(id)?.key !== "celo") return null;
   const paid = createPublicClient({ chain, transport: paidNode[0] });
   return paid.readContract({ address: requireEarmark(), abi: EARMARK_ABI, functionName: "drive", args: [id] });
 }

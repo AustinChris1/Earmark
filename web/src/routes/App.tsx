@@ -11,6 +11,10 @@ import { CoinPicker } from "../components/CoinPicker";
 import { Shell } from "../components/Shell";
 import { driveCode, parseDriveRef } from "../lib/driveCode";
 import {
+  driveIdOn,
+  onchainIdOf,
+  SLOT,
+  type ChainInfo,
   attachBill,
   coinName,
   getBillProviders,
@@ -28,7 +32,8 @@ import {
   type IntlPlan,
   type DriveSummary,
 } from "../lib/api";
-import { chainFor, connect, publicFor, silentAccount, walletFor, type Config } from "../lib/wallet";
+import { chainFor, chainsOf, connect, ensureChain, publicFor, publicOn, silentAccount, viemChain, walletFor, walletOn, type Config } from "../lib/wallet";
+import { ChainMark } from "../components/ChainMark";
 import { useLift } from "../lib/springs";
 
 const EARMARK_ABI = parseAbi([
@@ -56,7 +61,7 @@ function driveState(d: DriveSummary): "open" | "paid" | "closed" {
   return d.closed ? "closed" : "open";
 }
 
-function DriveRow({ d, mine, onClose, agent }: { d: DriveSummary; mine: boolean; onClose: (id: number) => void; agent?: Address }) {
+function DriveRow({ d, mine, onClose, agent, chain }: { d: DriveSummary; mine: boolean; onClose: (id: number) => void; agent?: Address; chain?: ChainInfo }) {
   const isBill = !!agent && d.destination.toLowerCase() === agent.toLowerCase();
   const raised = BigInt(d.raised);
   const target = BigInt(d.target);
@@ -88,6 +93,13 @@ function DriveRow({ d, mine, onClose, agent }: { d: DriveSummary; mine: boolean;
             )}
             <span aria-hidden="true">·</span>
             {d.token.symbol}
+            {chain && chain.key !== "celo" && (
+              <>
+                <span aria-hidden="true">·</span>
+                <ChainMark chain={chain} size={14} />
+                {chain.name}
+              </>
+            )}
           </p>
         </div>
         <span
@@ -152,6 +164,9 @@ export function AppPage() {
   const [unattached, setUnattached] = useState<(BillDraft & { id: number }) | null>(null);
   const navigate = useNavigate();
   const connectBtn = useLift(2);
+  const chains = useMemo(() => (cfg ? chainsOf(cfg) : []), [cfg]);
+  // Each chain owns a block of 2^28 drive numbers; Celo's is the first.
+  const chainOfId = (id: number) => chains.find((c) => c.slot === Math.floor(id / SLOT));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -205,19 +220,22 @@ export function AppPage() {
 
   async function closeDrive(id: number) {
     if (!cfg || !account) return;
+    const home = chainOfId(id);
+    if (!home) return void notify.error("Earmark cannot tell which network that drive is on. Refresh and try again.");
     setBusy(`Closing drive ${id}`);
-    const t = notify.tx(`Closing drive ${driveCode(id)}`, cfg.explorer);
+    const t = notify.tx(`Closing drive ${driveCode(id)}`, home.explorer);
     let sent: Hex | undefined;
     try {
-      const wallet = walletFor(cfg, account);
-      const pub = publicFor(cfg);
+      await ensureChain({ chainId: home.id, rpcUrl: home.rpcUrl, explorer: home.explorer, name: home.name, native: home.native });
+      const wallet = walletOn(home, account);
+      const pub = publicOn(home);
       const hash = await wallet.writeContract({
-        address: cfg.earmark,
+        address: home.earmark,
         abi: EARMARK_ABI,
         functionName: "close",
-        args: [BigInt(id)],
-        chain: chainFor(cfg),
-        dataSuffix: cfg.tag ? toDataSuffix(cfg.tag) : undefined,
+        args: [onchainIdOf(id)],
+        chain: viemChain(home),
+        dataSuffix: home.key === "celo" && cfg.tag ? toDataSuffix(cfg.tag) : undefined,
       } as never);
       sent = hash as Hex;
       t.sent(sent);
@@ -233,11 +251,16 @@ export function AppPage() {
     }
   }
 
-  async function createDrive(form: { amount: string; symbol: string; destination: string; label: string; deadline: string }) {
+  async function createDrive(form: { amount: string; symbol: string; destination: string; label: string; deadline: string; chain: string }) {
     if (!cfg || !account) return;
-    const token = Object.values(cfg.tokens).find((t) => t.symbol.toLowerCase() === form.symbol.toLowerCase());
+    const home = chains.find((c) => c.key === form.chain) ?? chains[0];
+    const token = Object.values(home.tokens ?? cfg.tokens).find((t) => t.symbol.toLowerCase() === form.symbol.toLowerCase());
     if (!token) return void notify.error("Pick a token.");
     if (!isAddress(form.destination)) return void notify.error("That destination is not a wallet address.");
+    // Off Celo there are no bills, so nothing would ever pay out a drive locked to Earmark's own wallet.
+    if (home.key !== "celo" && form.destination.toLowerCase() === cfg.agent.toLowerCase()) {
+      return void notify.error(`That is Earmark's own wallet. On ${home.name} a drive pays a person or a business directly.`);
+    }
     if (!form.label.trim()) return void notify.error("Give the drive a name.");
     let target: bigint;
     try {
@@ -256,18 +279,19 @@ export function AppPage() {
     }
 
     setBusy("Opening the drive");
-    const t = notify.tx(`Opening "${form.label.trim()}"`, cfg.explorer);
+    const t = notify.tx(`Opening "${form.label.trim()}"`, home.explorer);
     let sent: Hex | undefined;
     try {
-      const wallet = walletFor(cfg, account);
-      const pub = publicFor(cfg);
+      await ensureChain({ chainId: home.id, rpcUrl: home.rpcUrl, explorer: home.explorer, name: home.name, native: home.native });
+      const wallet = walletOn(home, account);
+      const pub = publicOn(home);
       const hash = await wallet.writeContract({
-        address: cfg.earmark,
+        address: home.earmark,
         abi: EARMARK_ABI,
         functionName: "createDrive",
         args: [token.address, form.destination as Address, target, deadline, form.label.trim()],
-        chain: chainFor(cfg),
-        dataSuffix: cfg.tag ? toDataSuffix(cfg.tag) : undefined,
+        chain: viemChain(home),
+        dataSuffix: home.key === "celo" && cfg.tag ? toDataSuffix(cfg.tag) : undefined,
       } as never);
       sent = hash as Hex;
       t.sent(sent);
@@ -276,11 +300,12 @@ export function AppPage() {
         throw new Error("Opening the drive failed on chain. Nothing was created.");
       }
       const created = parseEventLogs({ abi: EARMARK_ABI, logs: receipt.logs, eventName: "DriveCreated" }).find(
-        (l) => l.address.toLowerCase() === cfg.earmark.toLowerCase(),
+        (l) => l.address.toLowerCase() === home.earmark.toLowerCase(),
       );
+      const code = created ? driveCode(driveIdOn(home, created.args.id)) : null;
       t.done(
         "Drive created",
-        created ? `Drive ${driveCode(Number(created.args.id))} is open. Share its link to collect.` : "It is open. Share its link to collect.",
+        code ? `Drive ${code} is open${home.key === "celo" ? "" : ` on ${home.name}`}. Share its link to collect.` : "It is open. Share its link to collect.",
         sent,
       );
       setShowNew(false);
@@ -490,7 +515,7 @@ export function AppPage() {
               ) : (
                 <div className="mt-3 grid gap-3">
                   {mineOpen.map((d) => (
-                    <DriveRow key={d.id} d={d} mine onClose={closeDrive} agent={cfg?.agent} />
+                    <DriveRow key={d.id} d={d} mine onClose={closeDrive} agent={cfg?.agent} chain={chainOfId(d.id)} />
                   ))}
                 </div>
               )}
@@ -506,7 +531,7 @@ export function AppPage() {
                 </h2>
                 <div className="mt-3 grid gap-3">
                   {payingMe.map((d) => (
-                    <DriveRow key={d.id} d={d} mine={false} onClose={closeDrive} agent={cfg?.agent} />
+                    <DriveRow key={d.id} d={d} mine={false} onClose={closeDrive} agent={cfg?.agent} chain={chainOfId(d.id)} />
                   ))}
                 </div>
               </section>
@@ -531,7 +556,7 @@ export function AppPage() {
                 {showClosed && (
                   <div className="mt-3 grid gap-3">
                     {finished.map((d) => (
-                      <DriveRow key={d.id} d={d} mine onClose={closeDrive} agent={cfg?.agent} />
+                      <DriveRow key={d.id} d={d} mine onClose={closeDrive} agent={cfg?.agent} chain={chainOfId(d.id)} />
                     ))}
                   </div>
                 )}
@@ -604,7 +629,7 @@ function NewPanel({
 }: {
   cfg: Config;
   onCancel: () => void;
-  onSubmit: (f: { amount: string; symbol: string; destination: string; label: string; deadline: string }) => void;
+  onSubmit: (f: { amount: string; symbol: string; destination: string; label: string; deadline: string; chain: string }) => void;
   onBill: (b: BillDraft) => void;
 }) {
   const [kind, setKind] = useState<"address" | "bill">("address");
@@ -634,7 +659,18 @@ function NewPanel({
           <X className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
         </button>
       </div>
-      {kind === "address" ? <NewDriveForm cfg={cfg} onSubmit={onSubmit} /> : <BillDriveForm onSubmit={onBill} />}
+      {kind === "address" ? (
+        <NewDriveForm cfg={cfg} onSubmit={onSubmit} />
+      ) : (
+        <>
+          {chainsOf(cfg).length > 1 && (
+            <p className="mt-4 flex items-center gap-1.5 text-sm" style={{ color: "var(--text-muted)" }}>
+              <ChainMark chain={chainsOf(cfg)[0]} size={16} /> Bills are paid on Celo, so a bill drive opens there.
+            </p>
+          )}
+          <BillDriveForm onSubmit={onBill} />
+        </>
+      )}
     </div>
   );
 }
@@ -644,17 +680,29 @@ function NewDriveForm({
   onSubmit,
 }: {
   cfg: Config;
-  onSubmit: (f: { amount: string; symbol: string; destination: string; label: string; deadline: string }) => void;
+  onSubmit: (f: { amount: string; symbol: string; destination: string; label: string; deadline: string; chain: string }) => void;
 }) {
-  const symbols = Object.values(cfg.tokens).map((t) => t.symbol);
+  const chains = chainsOf(cfg);
+  const [chainKey, setChainKey] = useState(chains[0].key);
+  const home = chains.find((c) => c.key === chainKey) ?? chains[0];
+  const symbols = Object.values(home.tokens ?? cfg.tokens).map((t) => t.symbol);
   const [amount, setAmount] = useState("");
   const [symbol, setSymbol] = useState(symbols[0] ?? "USDT");
+  // A coin picked on one network may not exist on the next: fall back to that network's first.
+  const pickChain = (key: string) => {
+    setChainKey(key);
+    const next = chains.find((c) => c.key === key);
+    const list = Object.values(next?.tokens ?? {}).map((t) => t.symbol);
+    if (!list.includes(symbol)) setSymbol(list[0] ?? "USDC");
+  };
   const [destination, setDestination] = useState("");
   const [label, setLabel] = useState("");
   const [deadline, setDeadline] = useState("");
 
   return (
     <>
+      {chains.length > 1 && <ChainChoice chains={chains} value={home.key} onChange={pickChain} />}
+
       <p className="mt-4 text-sm" style={{ color: "var(--text-muted)" }}>
         The destination is locked for the life of the drive. Paste the school, landlord or vendor wallet.
       </p>
@@ -696,14 +744,55 @@ function NewDriveForm({
           />
         </label>
         <button
-          onClick={() => onSubmit({ amount, symbol, destination, label, deadline })}
+          onClick={() => onSubmit({ amount, symbol, destination, label, deadline, chain: home.key })}
           className="pressable rounded-xl py-3 text-[15px] font-semibold"
           style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
         >
-          Open drive
+          {home.key === "celo" ? "Open drive" : `Open drive on ${home.name}`}
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * Which network the drive runs on. Everyone pays on the network it opens on, so each option says
+ * what it holds; Celo is the only one with every coin and bills.
+ */
+function ChainChoice({ chains, value, onChange }: { chains: ChainInfo[]; value: string; onChange: (key: string) => void }) {
+  return (
+    <fieldset className="mt-5">
+      <legend className="text-sm font-semibold">Network</legend>
+      <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+        Everyone pays on the network you pick. Choose the one the group's wallets already use.
+      </p>
+      <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+        {chains.map((c) => {
+          const on = c.key === value;
+          const coins = c.key === "celo" ? "Every coin, bills" : Object.values(c.tokens ?? {}).map((t) => coinName(t.symbol)).join(", ");
+          return (
+            <label
+              key={c.key}
+              className="pressable relative flex cursor-pointer items-start gap-2.5 rounded-xl p-3 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]"
+              style={
+                on
+                  ? { background: "var(--accent-soft)", boxShadow: "inset 0 0 0 1.5px var(--accent)" }
+                  : { background: "var(--bg)", boxShadow: "inset 0 0 0 1px var(--line)" }
+              }
+            >
+              <input type="radio" name="chain" value={c.key} checked={on} onChange={() => onChange(c.key)} className="sr-only" />
+              <ChainMark chain={c} size={22} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold leading-tight">{c.name}</span>
+                <span className="mt-0.5 block text-xs leading-snug" style={{ color: "var(--text-muted)" }}>
+                  {coins}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

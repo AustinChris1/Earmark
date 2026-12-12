@@ -65,4 +65,26 @@ describe("Earmark", () => {
       "PastDeadline",
     );
   });
+
+  it("refuses a coin that takes a fee on transfer, so a drive never counts more than arrived", async () => {
+    const { collector, ada, school, earmark } = await setup();
+    const fee = await hre.viem.deployContract("MockFeeToken", []);
+    await fee.write.mint([ada.account.address, parseUnits("100", 18)]);
+    await earmark.write.createDrive([fee.address, school.account.address, 0n, 0n, "Fee coin"], { account: collector.account });
+    await fee.write.approve([earmark.address, parseUnits("10", 18)], { account: ada.account });
+    await expect(earmark.write.contribute([1n, parseUnits("10", 18), "Ada"], { account: ada.account })).to.be.rejectedWith("ShortTransfer");
+    const d = await earmark.read.drive([1n]);
+    expect(d.raised).to.equal(0n);
+    expect(await fee.read.balanceOf([school.account.address])).to.equal(0n);
+  });
+
+  it("lets the destination pay into its own drive", async () => {
+    const { collector, ada, token, earmark } = await setup();
+    await earmark.write.createDrive([token.address, ada.account.address, parseUnits("50", 6), 0n, "Ada's own pot"], { account: collector.account });
+    await token.write.approve([earmark.address, parseUnits("20", 6)], { account: ada.account });
+    await earmark.write.contribute([1n, parseUnits("20", 6), "Ada"], { account: ada.account });
+    const d = await earmark.read.drive([1n]);
+    expect(d.raised).to.equal(parseUnits("20", 6));
+    expect(await token.read.balanceOf([ada.account.address])).to.equal(parseUnits("1000", 6));
+  });
 });

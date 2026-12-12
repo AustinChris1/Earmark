@@ -77,6 +77,11 @@ export function openapi(base: string) {
                   type: "object",
                   required: ["coin", "destination", "amount", "label"],
                   properties: {
+                    chain: {
+                      type: "string",
+                      example: "celo",
+                      description: "Which live chain to open on. Leave out for Celo. GET /api/config lists the live chains and their coins.",
+                    },
                     coin: { type: "string", example: "USDT" },
                     destination: { type: "string", example: "0x…" },
                     amount: { type: "string", example: "25" },
@@ -86,7 +91,7 @@ export function openapi(base: string) {
               },
             },
           },
-          responses: { "200": { description: "Opened: id, code, page, pay link, tx" }, "401": err, "429": err, "400": err },
+          responses: { "200": { description: "Opened: id, code, chain, page, pay link (null off Celo), tx" }, "401": err, "429": err, "400": err },
         },
       },
       "/api/agent/bill-drives": {
@@ -125,8 +130,9 @@ Agents can read any drive and pay into it over x402 with no account. A registere
 - MCP server: \`npx -y earmark-chat-mcp\` (npm: https://www.npmjs.com/package/earmark-chat-mcp, source: https://github.com/AustinChris1/Earmark/tree/main/mcp; tools: get_drive, bill_options, quote_bill, open_drive, open_bill_drive, pay_drive)
 - Read a drive: GET ${base}/api/drive/<code>
 - Pay a drive: GET ${base}/x402/drive/<code>?amt=<amount>&name=<name> (x402 exact scheme on Celo, eip155:42220)
-- Open a drive (Self agents): POST ${base}/api/agent/drives {coin, destination, amount, label}
+- Open a drive (Self agents): POST ${base}/api/agent/drives {coin, destination, amount, label, chain?} (chain defaults to celo; live chains and their coins: GET ${base}/api/config)
 - Open a bill drive (Self agents): POST ${base}/api/agent/bill-drives {coin, provider, number, naira} or {coin, country, operator, plan, number}
+- Chains: a drive lives on one chain, named in its API response. Bills, swaps from other coins and x402 payment are on Celo; a drive on another chain is paid from a wallet on its page.
 - Limits: ${LIMITS.perAgentPerDay} drives per agent per day
 - Contract: Earmark.sol on Celo mainnet, verified on Sourcify
 `;

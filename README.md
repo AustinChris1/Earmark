@@ -210,7 +210,9 @@ Set `EARMARK_API=https://earmark.chat` to work on the UI against the live API in
 
 That is the whole trust story: the destination is fixed before the first naira arrives, and it is visible on chain to everyone in the group.
 
-One assumption: `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. The next version of the contract will check what actually arrived and refuse a payment that came up short. Found by an outside audit, rated informational.
+One assumption: the Celo contract's `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. Found by an outside audit, rated informational. `Earmark.sol` now checks what actually arrived and refuses a payment that came up short; every new deployment carries that check, while the Celo contract (deployed from commit `1543987`) stays as it is, since nobody can change it.
+
+**More than one chain.** The code runs drives on Base, Arbitrum and Polygon as well as Celo; each switches on when its contract address is set, and today only Celo is live. Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
 
 ### Repo layout
 
@@ -293,6 +295,14 @@ pnpm dev:agent
 ```
 
 `ATTRIBUTION_TAG` must be set before deploying: the tag is issued at registration on celobuilders.xyz and every transaction that lacks it is invisible to the leaderboard.
+
+Another chain, from the same agent key, which needs a little of that chain's gas coin (ETH on Base and Arbitrum, POL on Polygon):
+
+```bash
+pnpm --filter @earmark/contracts deploy:base   # or deploy:arbitrum, deploy:polygon
+```
+
+It prints `EARMARK_ADDRESS_BASE` and `START_BLOCK_BASE`. Set both on the host and the chain is live: its watcher starts, and the bot, the website and the agent API offer it.
 
 ### Deploying
 

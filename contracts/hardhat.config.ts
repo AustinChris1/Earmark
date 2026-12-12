@@ -10,10 +10,27 @@ const config: HardhatUserConfig = {
     version: "0.8.28",
     settings: { optimizer: { enabled: true, runs: 200 } },
   },
+  // The agent's key deploys on every chain, so Earmark has the same address book everywhere.
+  // Gas on each chain is paid in that chain's own coin: CELO, or ETH on Base and Arbitrum, or POL.
   networks: {
     celo: {
       url: process.env.CELO_RPC_URL ?? "https://forno.celo.org",
       chainId: 42220,
+      accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
+    },
+    base: {
+      url: process.env.BASE_RPC_URL ?? "https://mainnet.base.org",
+      chainId: 8453,
+      accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
+    },
+    arbitrum: {
+      url: process.env.ARBITRUM_RPC_URL ?? "https://arb1.arbitrum.io/rpc",
+      chainId: 42161,
+      accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
+    },
+    polygon: {
+      url: process.env.POLYGON_RPC_URL ?? "https://polygon-rpc.com",
+      chainId: 137,
       accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
     },
   },

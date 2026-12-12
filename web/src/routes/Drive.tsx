@@ -27,7 +27,6 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
-  defineChain,
   formatUnits,
   getAddress,
   http,
@@ -41,8 +40,9 @@ import { CoinMark, CoinPicker } from "../components/CoinPicker";
 import { Shell } from "../components/Shell";
 import { PayQr } from "../components/PayQr";
 import { RepeatPanel } from "../components/RepeatPanel";
-import { ensureChain } from "../lib/wallet";
-import { coinName, getBillReceipt, getDrive, type BillReceipt, type Drive } from "../lib/api";
+import { ensureChain, viemChain } from "../lib/wallet";
+import { ChainMark } from "../components/ChainMark";
+import { coinName, getBillReceipt, getDrive, type BillReceipt, type ChainInfo, type Drive } from "../lib/api";
 import { coinFace, coinIcon, COIN_FACES } from "../lib/coins";
 import { useLift } from "../lib/springs";
 import { driveCode } from "../lib/driveCode";
@@ -102,8 +102,29 @@ function sceneFor(drive: Drive): { img: string; alt: string; icon: LucideIcon } 
   return { img: "/images/friends.webp", alt: "Friends sitting together", icon: Users };
 }
 
-function pathMarks(drive: Drive): { src: string; name: string }[] {
-  const marks: { src: string; name: string }[] = [{ src: "/logos/celo.png", name: "Celo" }];
+type Mark = { src?: string; name: string; chain?: ChainInfo };
+
+/** The chain a drive is on. A server from before chains were listed only ever meant Celo. */
+export function homeOf(drive: Drive): ChainInfo {
+  return (
+    drive.chain ?? {
+      key: "celo",
+      id: drive.chainId,
+      name: drive.chainId === 42220 ? "Celo" : "Local",
+      native: { name: "CELO", symbol: "CELO", decimals: 18 },
+      rpcUrl: drive.rpcUrl,
+      explorer: drive.explorer,
+      explorerName: "Celoscan",
+      earmark: drive.earmark,
+      color: "#FCFF52",
+      slot: 0,
+    }
+  );
+}
+
+function pathMarks(drive: Drive): Mark[] {
+  const home = homeOf(drive);
+  const marks: Mark[] = [home.key === "celo" ? { src: "/logos/celo.png", name: "Celo" } : { name: home.name, chain: home }];
   const coin = coinIcon(drive.token.symbol);
   if (coin) marks.push({ src: coin, name: coinName(drive.token.symbol) });
   // Textile only while a swap is still on offer; a closed drive was never swapped into.
@@ -115,15 +136,19 @@ function pathMarks(drive: Drive): { src: string; name: string }[] {
 }
 
 /** The rails this drive actually runs on, as one quiet line, not a wall of sponsor logos. */
-function RunsOn({ marks }: { marks: { src: string; name: string }[] }) {
+function RunsOn({ marks }: { marks: Mark[] }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t pt-4 text-xs" style={{ borderColor: "var(--line)", color: "var(--text-muted)" }}>
       <span className="font-semibold tracking-wide uppercase">Runs on</span>
       {marks.map((m) => (
         <span key={m.name} className="inline-flex items-center gap-1.5">
-          <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-black/5">
-            <img src={m.src} alt="" className={m.src.includes("/flags/") ? "h-full w-full object-cover" : "h-3.5 w-3.5 object-contain"} />
-          </span>
+          {m.chain ? (
+            <ChainMark chain={m.chain} size={20} />
+          ) : (
+            <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-black/5">
+              <img src={m.src} alt="" className={m.src?.includes("/flags/") ? "h-full w-full object-cover" : "h-3.5 w-3.5 object-contain"} />
+            </span>
+          )}
           {m.name}
         </span>
       ))}
@@ -207,15 +232,12 @@ export function DrivePage() {
     else if (amt) setAmount(amt);
   }, [drive]);
 
-  const chain = useMemo(() => {
-    if (!drive) return null;
-    return defineChain({
-      id: drive.chainId,
-      name: drive.chainId === 42220 ? "Celo" : "Local",
-      nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 },
-      rpcUrls: { default: { http: [drive.rpcUrl] } },
-    });
-  }, [drive]);
+  const home = useMemo(() => (drive ? homeOf(drive) : null), [drive]);
+  const chain = useMemo(() => (home ? viemChain(home) : null), [home]);
+  const switchTo = home ? { chainId: home.id, rpcUrl: home.rpcUrl, explorer: home.explorer, name: home.name, native: home.native } : null;
+  const noWallet = home && home.key !== "celo"
+    ? `No wallet here. Open this link in the browser inside MetaMask, Coinbase Wallet or another wallet that has ${home.name}.`
+    : "No wallet here. Open this link in MiniPay, or in the browser inside MetaMask or another Celo wallet.";
 
   const fmt = (v: bigint | string) =>
     drive
@@ -268,14 +290,14 @@ export function DrivePage() {
     if (!drive || !chain || !cq) return;
     if (!window.ethereum) {
       setStage("error");
-      setMessage("No wallet here. Open this link in MiniPay, or in the browser inside MetaMask or another Celo wallet.");
+      setMessage(noWallet);
       return;
     }
     try {
       const [raw] = (await window.ethereum.request({ method: "eth_requestAccounts" })) as string[];
       const account = getAddress(raw);
       notify.connected(account);
-      await ensureChain({ chainId: drive.chainId, rpcUrl: drive.rpcUrl, explorer: drive.explorer });
+      await ensureChain(switchTo!);
       const pub = createPublicClient({ chain, transport: http(drive.rpcUrl) });
       const wallet = createWalletClient({ chain, account, transport: custom(window.ethereum) });
       const dataSuffix: Hex | undefined = drive.tag ? toDataSuffix(drive.tag) : undefined;
@@ -362,14 +384,14 @@ export function DrivePage() {
     }
     if (!window.ethereum) {
       setStage("error");
-      setMessage("No wallet here. Open this link in MiniPay, or in the browser inside MetaMask or another Celo wallet.");
+      setMessage(noWallet);
       return;
     }
     try {
       const [raw] = (await window.ethereum.request({ method: "eth_requestAccounts" })) as string[];
       const account = getAddress(raw);
       notify.connected(account);
-      await ensureChain({ chainId: drive.chainId, rpcUrl: drive.rpcUrl, explorer: drive.explorer });
+      await ensureChain(switchTo!);
       const pub = createPublicClient({ chain, transport: http(drive.rpcUrl) });
       const wallet = createWalletClient({ chain, account, transport: custom(window.ethereum) });
       const dataSuffix: Hex | undefined = drive.tag ? toDataSuffix(drive.tag) : undefined;
@@ -406,7 +428,8 @@ export function DrivePage() {
         address: drive.earmark,
         abi: EARMARK_ABI,
         functionName: "contribute",
-        args: [BigInt(drive.id), value, memo],
+        // The drive's own contract knows it by its number on that chain.
+        args: [BigInt(drive.onchainId ?? drive.id), value, memo],
         dataSuffix,
         feeCurrency,
       } as never);
@@ -440,11 +463,11 @@ export function DrivePage() {
         action: undefined,
       });
     } else if (stage === "done") {
-      toast.success("Paid", { id: "pay", description: message, ...link(txHash, "Celoscan") });
+      toast.success("Paid", { id: "pay", description: message, ...link(txHash, home?.explorerName ?? "Celoscan") });
     } else if (stage === "error" && message) {
-      toast.error(message, { id: "pay", description: undefined, ...link(refundHash ?? failedHash, refundHash ? "See refund" : "Celoscan") });
+      toast.error(message, { id: "pay", description: undefined, ...link(refundHash ?? failedHash, refundHash ? "See refund" : home?.explorerName ?? "Celoscan") });
     }
-  }, [stage, message, txHash, refundHash, failedHash, drive?.explorer]);
+  }, [stage, message, txHash, refundHash, failedHash, drive?.explorer, home?.explorerName]);
 
   // The token of a bill drive opened on the website goes only to the wallet that opened it.
   async function showReceipt() {
@@ -550,11 +573,22 @@ export function DrivePage() {
                   </button>
                 </div>
                 <div className="mt-auto pt-8">
-                  {status && (
-                    <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase" style={{ background: status.bg, color: status.fg }}>
-                      {status.text}
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {status && (
+                      <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase" style={{ background: status.bg, color: status.fg }}>
+                        {status.text}
+                      </span>
+                    )}
+                    {home && home.key !== "celo" && (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 text-[11px] font-bold tracking-wide uppercase"
+                        style={{ background: "rgb(0 0 0 / 0.35)", border: "1px solid rgb(255 255 255 / 0.28)" }}
+                      >
+                        <ChainMark chain={home} size={18} />
+                        on {home.name}
+                      </span>
+                    )}
+                  </div>
                   <h1 className="mt-2 font-display text-3xl leading-tight tracking-tight lg:text-[2.6rem]">{heroTitle}</h1>
                   {heroDetail && <p className="mt-1 text-base font-semibold text-white/90 tabular-nums">{heroDetail}</p>}
                   <p className="mt-1.5 text-sm text-white/80 tabular-nums">
@@ -594,7 +628,7 @@ export function DrivePage() {
                       className="inline-flex items-center gap-1 rounded underline underline-offset-4"
                       style={{ color: "var(--accent)" }}
                     >
-                      Open on Celoscan <ExternalLink className="h-3 w-3" />
+                      Open on {home?.explorerName ?? "Celoscan"} <ExternalLink className="h-3 w-3" />
                     </a>
                     <button
                       type="button"
@@ -769,10 +803,12 @@ export function DrivePage() {
                   <div className="mb-4">
                     <CoinPicker
                       label={swapping ? `Pay in ${coinFace(payIn).money}. Earmark swaps it.` : "Pay in"}
-                      symbols={[...new Set([drive.token.symbol, ...COIN_FACES.map((c) => c.symbol)])]}
+                      // Off Celo there is nothing to swap from: the drive's own coin is the only way in.
+                      symbols={home?.key !== "celo" ? [drive.token.symbol] : [...new Set([drive.token.symbol, ...COIN_FACES.map((c) => c.symbol)])]}
                       value={payIn === "direct" ? drive.token.symbol : payIn}
                       payable={[drive.token.symbol, ...drive.payOptions]}
                       collects={drive.token.symbol}
+                      hint={home && home.key !== "celo" ? `Paid in ${coinName(drive.token.symbol)} on ${home.name}. Your wallet pays a little ${home.native.symbol} for gas.` : undefined}
                       onChange={(s) => setPayIn(s === drive.token.symbol ? "direct" : s)}
                     />
                   </div>
@@ -890,7 +926,7 @@ export function DrivePage() {
                       className="mr-4 mt-2 inline-flex items-center gap-1 text-sm underline underline-offset-4"
                       style={{ color: "var(--accent)" }}
                     >
-                      See the refund on Celoscan <ExternalLink className="h-3.5 w-3.5" />
+                      See the refund on {home?.explorerName ?? "Celoscan"} <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
                   {failedHash && (

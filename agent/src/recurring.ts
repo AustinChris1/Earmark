@@ -1,4 +1,5 @@
 import { verifyMessage, type Address, type Hex } from "viem";
+import { celoChain, chainOfDrive, tokenByAddressOn } from "./chains.js";
 import { PROVIDERS } from "./abapay.js";
 import { billRow, checkBillInput, priceBill, priceIntlBill, type BillCoin } from "./billService.js";
 import { account, createDriveOnchain, readDrive } from "./chain.js";
@@ -187,7 +188,10 @@ async function repriceBill(sourceId: number) {
 export async function openMonth(r: RepeatRow, period: string): Promise<DriveRow> {
   const src = await getDrive(r.source_drive);
   const chain = await readDrive(BigInt(r.source_drive));
-  const token = tokenByAddress(chain.token);
+  // Every month opens on the chain the first drive is on, with that chain's coin.
+  const home = chainOfDrive(r.source_drive) ?? celoChain();
+  if (!home.earmark) throw new Error(`Earmark is not on ${home.name} any more.`);
+  const token = home.key === "celo" ? tokenByAddress(chain.token) : tokenByAddressOn(home, chain.token);
   if (!token) throw new Error("The drive's coin is no longer one Earmark offers.");
 
   const bill = await repriceBill(r.source_drive);
@@ -196,7 +200,7 @@ export async function openMonth(r: RepeatRow, period: string): Promise<DriveRow>
   const label = labelFor(r.label, period);
   const destination = bill ? account.address : chain.destination;
   const target = bill ? bill.q.target : chain.target;
-  const { id, hash } = await createDriveOnchain({ token: token.address, destination, target, deadline: 0n, label });
+  const { id, hash } = await createDriveOnchain({ token: token.address, destination, target, deadline: 0n, label, chain: home });
   const driveId = Number(id);
   await insertDrive({
     id: driveId,

@@ -1,4 +1,5 @@
 import { formatUnits, isHex, type Address, type Hex } from "viem";
+import { chainOfDrive, chainPublic, liveChains, onchainId, tokenOfDrive, type ChainDef } from "./chains.js";
 import express, { type Request, type Response } from "express";
 import path from "node:path";
 import fs from "node:fs";
@@ -111,6 +112,12 @@ app.post("/api/verify/link", linkHandler);
 app.get("/api/verify/status", statusHandler);
 app.post("/api/verify/session", sessionHandler);
 
+/** A drive's chain for the page: no coin list, the page only needs the drive's own coin. */
+function chainPublicLite(c: ChainDef) {
+  const { tokens: _tokens, ...rest } = chainPublic(c);
+  return rest;
+}
+
 // Everything the browser needs to talk to the contract itself.
 app.get("/api/config", (_req, res) =>
   res.json({
@@ -123,6 +130,8 @@ app.get("/api/config", (_req, res) =>
     tokens: TOKENS,
     altana: sessionConfigured(),
     vault: vaultConfigured(),
+    // Every chain with a live contract, Celo first. The web offers a choice only when there are two.
+    chains: liveChains().map(chainPublic),
   }),
 );
 
@@ -132,8 +141,10 @@ app.get("/api/drives", async (_req, res) => {
     res.json(
       drives.map((d) => ({
         id: d.id,
+        chain: d.chain,
+        onchainId: onchainId(d.id).toString(),
         label: d.label,
-        token: tokenByAddress(d.token) ?? { symbol: "TOKEN", address: d.token, decimals: 18, feeCurrency: null },
+        token: tokenOfDrive(d.id, d.token) ?? { symbol: "TOKEN", address: d.token, decimals: 18, feeCurrency: null },
         destination: d.destination,
         collector: d.collector,
         target: d.target.toString(),
@@ -319,6 +330,7 @@ app.get("/api/stats", async (_req, res) => {
     featured: featuredDrive ? { id: featuredDrive.id, label: featuredDrive.label } : null,
     agent: account.address,
     earmark: env.EARMARK_ADDRESS,
+    chains: liveChains().map((c) => c.name),
   });
 });
 
@@ -503,6 +515,8 @@ app.get("/api/drive/:id", async (req, res) => {
     if (onchain.destination === "0x0000000000000000000000000000000000000000") {
       return res.status(404).json({ error: "No such drive." });
     }
+    const home = chainOfDrive(id)!;
+    const onCelo = home.key === "celo";
     const local = await getDrive(id);
     const bill = await getBill(id);
     const toAgent = onchain.destination.toLowerCase() === account.address.toLowerCase();
@@ -519,18 +533,21 @@ app.get("/api/drive/:id", async (req, res) => {
       id,
       code: driveCode(id),
       label: onchain.label,
-      token: tokenByAddress(onchain.token) ?? (await readTokenInfo(onchain.token)),
+      token: tokenOfDrive(id, onchain.token) ?? (await readTokenInfo(onchain.token, home)),
       destination: onchain.destination,
       collector: onchain.collector,
       target: onchain.target.toString(),
       raised: onchain.raised.toString(),
       deadline: Number(onchain.deadline),
       closed: onchain.closed,
-      earmark: env.EARMARK_ADDRESS,
-      tag: env.ATTRIBUTION_TAG,
-      chainId,
-      rpcUrl: publicRpcUrl,
-      explorer: explorerUrl,
+      // The chain the drive lives on, and the number its own contract knows it by.
+      chain: chainPublicLite(home),
+      onchainId: onchainId(id).toString(),
+      earmark: home.earmark,
+      tag: onCelo ? env.ATTRIBUTION_TAG : "",
+      chainId: home.id,
+      rpcUrl: home.publicRpc,
+      explorer: home.explorer,
       chat: local ? { collectorName: local.collector_name } : null,
       // A bill drive: the provider, a masked number, and how the payment went. The electricity token is
       // only posted to the group that paid for it, or shown to the wallet that opened the drive.
@@ -550,11 +567,11 @@ app.get("/api/drive/:id", async (req, res) => {
       // A drive that pays Earmark's wallet with no bill behind it: nothing would ever pay it out.
       unattached: toAgent && !bill,
       // Other coins this drive can be paid in; Earmark swaps them into the drive's coin on Textile.
-      payOptions: payOptions(tokenByAddress(onchain.token)),
+      payOptions: onCelo ? payOptions(tokenByAddress(onchain.token)) : [],
       // Ripio serves this coin: the page builds the payer's on-ramp link with their own wallet, and
       // the payee gets an off-ramp link for what the drive has paid them.
       ramp: (() => {
-        const t = tokenByAddress(onchain.token);
+        const t = onCelo ? tokenByAddress(onchain.token) : undefined;
         if (!t || !rampCountry(t.symbol)) return null;
         return { country: rampCountry(t.symbol), offramp: offrampUrl(t.symbol, formatUnits(onchain.raised, t.decimals)) };
       })(),
@@ -571,7 +588,7 @@ app.get("/api/drive/:id", async (req, res) => {
           note: r.note,
           // Members paying automatically from their own wallets, and whether new ones can join.
           orders: {
-            enabled: ordersEnabled() && !!orderCoin(onchain.token),
+            enabled: onCelo && ordersEnabled() && !!orderCoin(onchain.token),
             count: (await ordersForRepeat(r.id)).filter((o) => o.status === "active").length,
           },
         };

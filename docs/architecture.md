@@ -28,6 +28,18 @@ About a hundred lines, kept small because it is the part nobody can patch once p
 
 No withdraw, no owner, no pause, no upgrade. A wrong destination cannot be rescued, which is why every flow shows the full address before anyone confirms.
 
+The contract on Celo was deployed from `Earmark.sol` at commit `1543987`. Later deployments add one check to `contribute`: it reads the destination's balance before and after the transfer, and refuses a payment if less than the amount arrived, so a coin that takes a fee on transfer can never make a drive count more than it received. When the payer is the destination, nothing moves, so there is nothing to check. Same functions and events, so the agent and the website talk to either version the same way.
+
+## More than one chain
+
+Earmark can run on several EVM chains at once: Celo, Base, Arbitrum and Polygon are written in. A chain goes live when its contract address is set (`EARMARK_ADDRESS` for Celo, `EARMARK_ADDRESS_BASE` and so on for the rest). Until then nothing reads it and no picker shows it. Today only Celo is live.
+
+- **One number per drive, everywhere.** Each contract numbers its own drives 1, 2, 3. Earmark gives every chain a block of 2²⁸ numbers: Celo has the first, so its drive 15 is still drive 15, and Base's drive 15 is 268,435,471. Every table, link and code keeps using one number, and a drive code (32 bits) says which chain it is on with no new format. `agent/src/chains.ts` holds the list and the arithmetic; the website has the same in `web/src/lib/api.ts`.
+- **A watcher per chain**, each with its own last-seen block (`last_block` for Celo, as before, `last_block:base` and so on), so a slow endpoint on one chain never holds up another.
+- **The same agent key on every chain.** Gas off Celo is paid in that chain's own coin, ETH or POL; on Celo it can still be a stablecoin.
+- **Dollars only off Celo:** USDC on Base; USDC and USD₮0 on Arbitrum and Polygon. Each was checked on chain for symbol, decimals and chain id before it was listed.
+- **What stays on Celo:** bills (AbaPay), paying in another coin (Textile FX), payment over x402 (the Celo facilitator), standing orders (Altana) and the local currencies. A drive elsewhere is a locked destination, shares, a tally, instalments and monthly repeats, paid from a wallet on its page. The Celo-only paths check the drive's chain first and say so in words.
+
 ## The agent, file by file
 
 | File | Job |
@@ -102,3 +114,4 @@ npx @celo/buy curl --max-amount 5 --token USDT "https://earmark.chat/x402/drive/
 - A bill drive holds the pool until the provider is paid.
 - A wrong destination is permanent, by design.
 - Instalment plans are application state, not chain state.
+- Off Celo, a drive cannot pay Earmark's own wallet: there are no bills there to pay it out.

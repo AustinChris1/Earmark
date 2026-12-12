@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireCelo } from "./chains.js";
 import { parseDriveRef } from "./driveCode.js";
 import type { RequestHandler } from "express";
 import { decodeEventLog, formatUnits, getAddress, isHex, parseAbi, parseUnits, type Address, type Hex } from "viem";
@@ -126,6 +127,7 @@ export const corridorQuoteHandler: RequestHandler = async (req, res) => {
   try {
     const ref = parseDriveRef(String(req.params.id));
     if (!ref) return res.status(400).json({ error: "Bad drive." });
+    requireCelo(ref, "Paying in another coin");
     const driveId = String(ref);
     const drive = await readDrive(BigInt(driveId));
     if (drive.closed || pastDeadline(drive)) return res.status(400).json({ error: "This drive has closed." });
@@ -161,6 +163,7 @@ export const corridorSubmitHandler: RequestHandler = async (req, res) => {
     const { driveId, payTx, wantLocal, name, u } = (req.body ?? {}) as Record<string, string>;
     if (!isHex(payTx) || payTx.length !== 66) return res.status(400).json({ error: "Send the payment transaction hash." });
     const id = Number(driveId);
+    requireCelo(id, "Paying in another coin");
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Bad drive." });
     const want = BigInt(wantLocal);
     const got = await receivedIn(payTx);

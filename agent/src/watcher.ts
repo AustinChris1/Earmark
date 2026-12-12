@@ -1,25 +1,37 @@
-import { EARMARK_ABI, publicClient, requireEarmark } from "./chain.js";
-import { env, isLocal } from "./config.js";
+import { clientsFor, EARMARK_ABI } from "./chain.js";
+import { isLocal } from "./config.js";
+import { driveIdOn, liveChains, type ChainDef } from "./chains.js";
 import { getDrive, getMeta, insertPayment, markClosed, reconcileInstalments, setMeta } from "./db.js";
 import { memoName } from "./format.js";
 import { announceContribution } from "./bot.js";
 import { maybeSettleBill, refundClosedBill } from "./billService.js";
 
-const CHUNK = 2000n;
 const POLL_MS = 12_000;
 
-// Scans Contributed / DriveClosed logs from the last seen block and announces new ones in the drive's chat.
+/** Celo keeps the key it always had, so an upgrade resumes where it left off. */
+export const lastBlockKey = (def: ChainDef) => (def.key === "celo" ? "last_block" : `last_block:${def.key}`);
+
+// One watcher per live chain, each with its own last block, so a slow or failing endpoint on one
+// chain never holds up payments on another.
 export function startWatcher(startBlock?: bigint) {
-  const configured = env.START_BLOCK ? BigInt(env.START_BLOCK) : startBlock;
+  return liveChains().map((def) => watchChain(def, def.key === "celo" ? startBlock : undefined));
+}
+
+// Scans Contributed / DriveClosed logs from the last seen block and announces new ones in the drive's chat.
+function watchChain(def: ChainDef, startBlock?: bigint) {
+  const configured = def.startBlock ? BigInt(def.startBlock) : startBlock;
+  const CHUNK = def.logChunk;
+  const metaKey = lastBlockKey(def);
+  const idOf = (local: bigint) => driveIdOn(def, local);
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
-      const earmark = requireEarmark();
+      const { pub: publicClient, earmark } = clientsFor(def);
       const head = await publicClient.getBlockNumber();
-      const base = configured ?? (isLocal ? 0n : head - 1n);
-      let from = BigInt(await getMeta("last_block") ?? (base - 1n < 0n ? -1n : base - 1n).toString()) + 1n;
+      const base = configured ?? (isLocal && def.key === "celo" ? 0n : head - 1n);
+      let from = BigInt(await getMeta(metaKey) ?? (base - 1n < 0n ? -1n : base - 1n).toString()) + 1n;
       while (from <= head) {
         const to = from + CHUNK - 1n < head ? from + CHUNK - 1n : head;
         const contributed = await publicClient.getContractEvents({
@@ -32,7 +44,7 @@ export function startWatcher(startBlock?: bigint) {
         for (const log of contributed) {
           const { id, payer, amount, memo } = log.args;
           if (id === undefined || payer === undefined || amount === undefined) continue;
-          const driveId = Number(id);
+          const driveId = idOf(id);
           const note = memo ?? "";
           const isNew = await insertPayment({
             tx_hash: log.transactionHash,
@@ -57,14 +69,15 @@ export function startWatcher(startBlock?: bigint) {
         });
         for (const log of closed) {
           if (log.args.id === undefined) continue;
-          await markClosed(Number(log.args.id));
-          void refundClosedBill(Number(log.args.id));
+          const closedId = idOf(log.args.id);
+          await markClosed(closedId);
+          void refundClosedBill(closedId);
         }
-        await setMeta("last_block", to.toString());
+        await setMeta(metaKey, to.toString());
         from = to + 1n;
       }
     } catch (e) {
-      console.error("watcher:", (e as Error).message);
+      console.error(`watcher ${def.key}:`, (e as Error).message);
     } finally {
       running = false;
     }

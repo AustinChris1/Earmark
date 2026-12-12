@@ -43,27 +43,17 @@ AbaPay is the single point of failure worth naming. It has already happened once
 
 [Bitrefill](https://www.bitrefill.com) is the likely second: mobile refills in 180+ countries, payable by an agent. Its agent catalogue is top-ups, gift cards and eSIMs, so it does not replace AbaPay for utility bills. It settles in USDC on Base, Arbitrum or Polygon, not on Celo, so Earmark pays from a dollar balance held at Bitrefill, topped up from one of those, and the drive's money on Celo covers what that balance spent. **Collections, locked destinations and swaps stay on Celo.** This is a bill being paid elsewhere, not Earmark moving house.
 
+**Earmark on more than one chain: built, not live yet.** The code runs drives on Base, Arbitrum and Polygon as well as Celo, and each one switches on when its contract is deployed. Nothing is deployed yet, so only Celo is live. Each chain gets its own copy of the contract (the new copies also check what actually arrived, see [Architecture](architecture.md)), its own watcher, and a block of drive numbers so a drive code says which chain it is on. The bot and the website ask which network only when there is more than one; agents pass `chain` to the API. Off Celo a drive collects dollars (USDC; USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. Bills, paying in another currency, x402 and standing orders stay on Celo. To switch a chain on: fund the agent's wallet with a little of that chain's gas coin, run `pnpm --filter @earmark/contracts deploy:base`, and set the two lines it prints. Code: [`agent/src/chains.ts`](../agent/src/chains.ts).
+
 **Fewer ways for a bill to be stuck.** Every failure path ends in a refund, and a top-up AbaPay cannot deliver can now go to the second source instead (above). What still waits is a bill AbaPay took the money for and did not deliver: Earmark pays people back only once AbaPay's refund arrives, so it never pays them out of other drives' money. That wait should get shorter.
 
 ## Later
 
 Nothing below is built, and none of it has a date.
 
-### Earmark on more than one chain
-
-A group should not have to care which chain anyone is on. The aim is to open a collection wherever the money already is, starting with the EVM chains people actually hold stablecoins on: Base, Arbitrum, Polygon, Optimism. **Celo stays home**, because it is where the fee abstraction, the local currencies and the bill rails are.
-
-This is a real project, not a setting. What it involves:
-
-- **The contract on each chain.** `Earmark.sol` has no owner and no upgrade path, so each chain gets its own deployment at its own address, verified the same way.
-- **The agent watching each chain.** One watcher per chain, each with its own last-seen block, and codes that say which chain a collection is on.
-- **Different money on each chain.** The 26 Celo stablecoins are a Celo list. Base has USDC, Arbitrum has its own, and each needs checking on chain before it is offered.
-- **Swaps stay where the liquidity is.** Textile FX is on Celo, so paying in another currency stays a Celo feature until there is somewhere else to do it.
-- **Gas paid in the coin you hold** is a Celo feature. On other chains, a payer needs that chain's gas token.
-
-The honest version: a collection on Base would be a locked destination, shares and a tally, without the local currencies or the bill rails. Those stay on Celo until the same pieces exist elsewhere.
-
 ### Also wanted
+
+- **More chains, and more on them.** Optimism next to Base, Arbitrum and Polygon. Paying in another currency off Celo once there is liquidity to swap against, and gas paid in the coin you hold where a chain supports it.
 
 - **Organisations.** One organiser, many payers: schools collecting fees, residents' associations collecting service charges, savings groups.
 

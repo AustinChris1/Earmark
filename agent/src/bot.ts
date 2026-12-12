@@ -1,4 +1,5 @@
 import { Bot, InlineKeyboard, InputFile, type Context } from "grammy";
+import { chainOfDrive, liveChains, liveChain, tokenOfDrive, tokenOn, txUrl, type ChainDef } from "./chains.js";
 import QRCode from "qrcode";
 import { isAddress, parseUnits, formatUnits, getAddress, type Address } from "viem";
 import { env, TOKENS, tokenByAddress, tokenBySymbol, type TokenInfo } from "./config.js";
@@ -64,6 +65,7 @@ import {
   confirmCloseKeyboard,
   confirmNewKeyboard,
   driveKeyboard,
+  newChainKeyboard,
   newTokenKeyboard,
   menuKeyboard,
   payKeyboard,
@@ -93,8 +95,10 @@ const CADENCE: Record<string, number> = { daily: 1, weekly: 7, biweekly: 14, for
 
 // A half finished setup is not worth persisting: losing it on a restart just means asking again.
 type Pending = {
-  step: "token" | "amount" | "destination" | "label";
+  step: "chain" | "token" | "amount" | "destination" | "label";
   promptId: number;
+  /** Set when more than one chain is live; Celo otherwise. */
+  chain?: ChainDef;
   amount?: bigint;
   token?: TokenInfo;
   destination?: Address;
@@ -365,10 +369,10 @@ async function onRepeatButton(ctx: Context, data: string) {
 // One place that opens a drive, so the typed command and the guided flow cannot drift apart.
 async function openDrive(
   ctx: Context,
-  args: { token: TokenInfo; destination: Address; target: bigint; label: string },
+  args: { token: TokenInfo; destination: Address; target: bigint; label: string; chain?: ChainDef },
 ): Promise<number | undefined> {
   if (ctx.from && !(await requireHuman(ctx))) return;
-  const working = await ctx.reply(`Opening “${args.label}” on Celo…`);
+  const working = await ctx.reply(`Opening “${args.label}” on ${args.chain?.name ?? "Celo"}…`);
   try {
     const { id, hash } = await createDriveOnchain({
       token: args.token.address,
@@ -376,6 +380,7 @@ async function openDrive(
       target: args.target,
       deadline: 0n,
       label: args.label,
+      chain: args.chain,
     });
     await insertDrive({
       id: Number(id),
@@ -396,7 +401,7 @@ async function openDrive(
       ? "Pay with the button, or send the coin to the address above. Split only when other people are paying a share."
       : "Next: tap <b>Split evenly</b> to divide it between everyone here, or type <code>/split @ada 40 @emeka 30</code> for set amounts.";
     await ctx.reply(
-      `${driveCard(d, [], env.PUBLIC_URL, pool)}\n\n<a href="https://celoscan.io/tx/${hash}">Onchain receipt</a>\n${next}`,
+      `${driveCard(d, [], env.PUBLIC_URL, pool)}\n\n<a href="${txUrl(chainOfDrive(d.id), hash)}">Onchain receipt</a>\n${next}`,
       { ...HTML, reply_markup: driveKeyboard(d.id) },
     );
     return d.id;
@@ -659,7 +664,7 @@ async function sendPersonalLink(ctx: Context, d: DriveRow) {
   const me = String(ctx.from.id);
   if (ctx.from.username) await rekeyMember(d.id, `@${ctx.from.username}`, me, name);
   await reconcileInstalments(d.id);
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
 
   if (await hasPlan(d.id)) {
     const next = await nextInstalment(d.id, me);
@@ -704,16 +709,24 @@ async function startNewWizard(ctx: Context) {
   if (!ctx.from) return;
   if (!(await requireHuman(ctx))) return;
   billDrafts.delete(pkey(chatId(ctx), ctx.from.id));
+  const chains = liveChains();
+  if (chains.length > 1) {
+    pending.set(pkey(chatId(ctx), ctx.from.id), { step: "chain", promptId: 0 });
+    return ctx.reply(
+      "<b>New drive.</b> Which network should it run on?\nEveryone pays on the network you pick, so choose the one the group's wallets already use.",
+      { ...HTML, reply_markup: newChainKeyboard(chains) },
+    );
+  }
   pending.set(pkey(chatId(ctx), ctx.from.id), { step: "token", promptId: 0 });
   return ctx.reply("<b>New drive.</b> Which coin should it collect?", { ...HTML, reply_markup: newTokenKeyboard() });
 }
 
-async function askAmount(ctx: Context, token: TokenInfo) {
+async function askAmount(ctx: Context, token: TokenInfo, chain?: ChainDef) {
   const prompt = await ask(
     ctx,
-    `<b>Step 1 of 3.</b>\nHow much in total, in ${coinName(token.symbol)}? Send a number, for example <code>450</code>.`,
+    `<b>Step 1 of 3.</b>\nHow much in total, in ${coinName(token.symbol)}${chain && chain.key !== "celo" ? ` on ${chain.name}` : ""}? Send a number, for example <code>450</code>.`,
   );
-  pending.set(pkey(chatId(ctx), ctx.from!.id), { step: "amount", promptId: prompt.message_id, token });
+  pending.set(pkey(chatId(ctx), ctx.from!.id), { step: "amount", promptId: prompt.message_id, token, chain });
 }
 
 async function closeDrive(ctx: Context, d: DriveRow) {
@@ -724,7 +737,7 @@ async function closeDrive(ctx: Context, d: DriveRow) {
   try {
     const hash = await closeDriveOnchain(BigInt(d.id));
     await markClosed(d.id);
-    return ctx.reply(`Closed <b>${escape(d.label)}</b>.\n<a href="https://celoscan.io/tx/${hash}">Onchain receipt</a>`, HTML);
+    return ctx.reply(`Closed <b>${escape(d.label)}</b>.\n<a href="${txUrl(chainOfDrive(d.id), hash)}">Onchain receipt</a>`, HTML);
   } catch (e) {
     return ctx.reply(`Could not close: ${(e as Error).message}`);
   }
@@ -758,7 +771,7 @@ async function noteMember(ctx: Context) {
 }
 
 async function splitEvenly(ctx: Context, d: DriveRow) {
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const target = BigInt(d.target);
   if (target === 0n) {
     return ctx.reply("This drive has no target to divide. Set shares by hand: /split @ada 40 @emeka 30");
@@ -789,7 +802,7 @@ async function splitEvenly(ctx: Context, d: DriveRow) {
 async function countMeIn(ctx: Context, d: DriveRow) {
   if (d.closed) return ctx.reply("That drive is closed.");
   if (!ctx.from) return;
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const target = BigInt(d.target);
   if (target === 0n) return ctx.reply("This drive has no target to divide.");
   const members = await membersFor(chatId(ctx));
@@ -943,7 +956,7 @@ function registerHandlers(b: Bot) {
 
     if (p.step === "amount") {
       const [amountStr, symbolRaw] = text.replace(/,/g, "").split(/\s+/);
-      const token = p.token ?? (symbolRaw ? tokenBySymbol(symbolRaw) : undefined);
+      const token = p.token ?? (symbolRaw ? (p.chain && p.chain.key !== "celo" ? tokenOn(p.chain, symbolRaw) : tokenBySymbol(symbolRaw)) : undefined);
       if (!token) {
         const again = await ask(ctx, `I did not recognise that token. Try <code>450 USDT</code>.`);
         pending.set(key, { ...p, promptId: again.message_id });
@@ -961,13 +974,19 @@ function registerHandlers(b: Bot) {
         ctx,
         `<b>Step 2 of 3.</b>\nSend the address this must be paid to.\nThis is locked for the life of the drive, so paste the school, landlord or vendor wallet, not your own.`,
       );
-      pending.set(key, { step: "destination", promptId: prompt.message_id, amount: target, token });
+      pending.set(key, { step: "destination", promptId: prompt.message_id, amount: target, token, chain: p.chain });
       return;
     }
 
     if (p.step === "destination") {
       if (!isAddress(text)) {
         const again = await ask(ctx, `That is not a wallet address. It should start with 0x and be 42 characters.`);
+        pending.set(key, { ...p, promptId: again.message_id });
+        return;
+      }
+      // Off Celo there are no bills, so nothing would ever pay out a drive locked to Earmark's own wallet.
+      if (p.chain && p.chain.key !== "celo" && holdsPool(text)) {
+        const again = await ask(ctx, `That is Earmark's own wallet. On ${p.chain.name} a drive pays a person or a business directly: paste their wallet.`);
         pending.set(key, { ...p, promptId: again.message_id });
         return;
       }
@@ -990,8 +1009,9 @@ function registerHandlers(b: Bot) {
           `${escape(label)}`,
           `Target: <b>${fmt(p.amount!, token)}</b>`,
           `Pays only to: <code>${p.destination}</code>`,
+          ...(p.chain && liveChains().length > 1 ? [`Network: <b>${p.chain.name}</b>. Everyone pays on ${p.chain.name}.`] : []),
           ``,
-          `Opening the drive costs a little gas and cannot be undone.`,
+          `Opening the drive costs a little gas, which Earmark pays, and cannot be undone.`,
         ].join("\n"),
         { ...HTML, reply_markup: confirmNewKeyboard() },
       );
@@ -1001,7 +1021,7 @@ function registerHandlers(b: Bot) {
   b.command("split", async (ctx) => {
     const d = await latestDriveForChat(chatId(ctx));
     if (!d || d.closed) return ctx.reply("No open drive here. Start one with /new.");
-    const token = tokenByAddress(d.token)!;
+    const token = tokenOfDrive(d.id, d.token)!;
     if (/^@?(all|everyone|evenly)$/i.test((ctx.match ?? "").trim())) return splitEvenly(ctx, d);
     const pairs = [...(ctx.match ?? "").matchAll(/@(\w+)\s+([\d.]+)/g)];
     if (!pairs.length) {
@@ -1209,7 +1229,7 @@ function registerHandlers(b: Bot) {
       pending.delete(key);
       await ctx.answerCallbackQuery({ text: "Opening the drive…" });
       await ctx.deleteMessage().catch(() => {});
-      return openDrive(ctx, { token: p.token, destination: p.destination, target: p.amount, label: p.label });
+      return openDrive(ctx, { token: p.token, destination: p.destination, target: p.amount, label: p.label, chain: p.chain });
     }
 
     if (data.startsWith("m:")) {
@@ -1222,16 +1242,32 @@ function registerHandlers(b: Bot) {
       return ctx.editMessageReplyMarkup({ reply_markup: newTokenKeyboard(true) }).catch(() => {});
     }
 
+    if (data.startsWith("nw:c:")) {
+      if (!ctx.from) return;
+      const key = pkey(chatId(ctx), ctx.from.id);
+      const p = pending.get(key);
+      const chain = liveChain(data.slice(5));
+      if (!p || p.step !== "chain" || !chain) {
+        return ctx.answerCallbackQuery({ text: "Tap New drive to start your own.", show_alert: true });
+      }
+      pending.set(key, { step: "token", promptId: 0, chain });
+      await ctx.answerCallbackQuery();
+      return ctx
+        .editMessageText(`<b>New drive on ${escape(chain.name)}.</b> Which coin should it collect?`, { ...HTML, reply_markup: newTokenKeyboard(false, chain) })
+        .catch(() => {});
+    }
+
     if (data.startsWith("nw:t:")) {
       if (!ctx.from) return;
       const p = pending.get(pkey(chatId(ctx), ctx.from.id));
-      const token = tokenBySymbol(data.slice(5));
+      const chain = p?.chain;
+      const token = chain && chain.key !== "celo" ? tokenOn(chain, data.slice(5)) : tokenBySymbol(data.slice(5));
       if (!p || p.step !== "token" || !token) {
         return ctx.answerCallbackQuery({ text: "Tap New drive to start your own.", show_alert: true });
       }
       await ctx.answerCallbackQuery();
       await ctx.deleteMessage().catch(() => {});
-      return askAmount(ctx, token);
+      return askAmount(ctx, token, chain);
     }
 
     if (data.startsWith("bl:") || data.startsWith("ab:")) {
@@ -1429,7 +1465,7 @@ async function tallyBody(d: DriveRow): Promise<string> {
 
 async function remindBody(d: DriveRow): Promise<string> {
   await reconcileInstalments(d.id);
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
 
   if (await hasPlan(d.id)) {
     const outstanding = (await instalmentsFor(d.id)).filter((r) => r.paid_at === null);
@@ -1574,7 +1610,7 @@ export async function nudgeDue(rows: DueInstalment[]): Promise<boolean> {
   if (!bot || !rows.length) return false;
   const d = await getDrive(rows[0].drive_id);
   if (!d) return false;
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const lines = rows.map((r) => `• ${escape(r.name)} — ${fmt(r.amount, token)}, instalment ${r.seq} (${dueLabel(r.due_at)})`);
   await bot.api.sendMessage(
     d.chat_id,
@@ -1587,7 +1623,7 @@ export async function nudgeDue(rows: DueInstalment[]): Promise<boolean> {
 export async function announceContribution(driveId: number, payerName: string, amount: bigint, txHash: string) {
   const d = await getDrive(driveId);
   if (!d || !bot) return;
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const payments = await paymentsFor(driveId);
   const raised = payments.reduce((a, p) => a + BigInt(p.amount), 0n);
   const target = BigInt(d.target);
@@ -1602,7 +1638,7 @@ export async function announceContribution(driveId: number, payerName: string, a
     const cashOut = !pool && left <= 0n ? offrampUrl(token.symbol, formatUnits(raised, token.decimals)) : undefined;
     if (cashOut) text += `\nPayee: <a href="${cashOut}">cash it out to your bank with Ripio</a>.`;
   }
-  text += `\n<a href="https://celoscan.io/tx/${txHash}">Onchain receipt</a>`;
+  text += `\n<a href="${txUrl(chainOfDrive(d.id), txHash)}">Onchain receipt</a>`;
   await bot.api.sendMessage(d.chat_id, text, { ...HTML, reply_markup: driveKeyboard(d.id, { closed: !!d.closed }) });
 }
 

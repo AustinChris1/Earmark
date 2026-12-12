@@ -3,7 +3,8 @@ import { getAddress, isAddress, parseUnits, zeroAddress, type Address } from "vi
 import { verifySelfRequest } from "./agentGate.js";
 import { billRow, BILL_COINS, checkBillInput, priceBill, priceIntlBill, type BillCoin } from "./billService.js";
 import { account, createDriveOnchain } from "./chain.js";
-import { env, tokenBySymbol, TOKENS } from "./config.js";
+import { env, tokenBySymbol } from "./config.js";
+import { chainByKey, celoChain, liveChains, type ChainDef } from "./chains.js";
 import { getMeta, insertBill, insertDrive, setMeta } from "./db.js";
 import { driveCode } from "./driveCode.js";
 
@@ -33,13 +34,23 @@ export async function takeSlot(agentId: number): Promise<void> {
   await setMeta(allKey, String(all + 1));
 }
 
-export type DriveRequest = { coin: string; destination: string; amount: string; label: string };
+export type DriveRequest = { coin: string; destination: string; amount: string; label: string; chain?: string };
+
+/** The chain a request names, Celo when it names none. Only live chains are accepted. */
+export function chainFor(raw: unknown): ChainDef {
+  if (raw === undefined || raw === null || raw === "") return celoChain();
+  const c = chainByKey(String(raw));
+  const live = liveChains();
+  if (!c || !c.earmark) throw new Error(`Earmark is live on ${live.map((l) => l.key).join(", ")}. Leave chain out for Celo.`);
+  return c;
+}
 
 /** Checks an open-a-drive request without touching the chain. Exported for tests. */
 export function checkDriveRequest(b: Partial<DriveRequest>) {
-  const list = Object.values(TOKENS);
+  const chain = chainFor(b.chain);
+  const list = Object.values(chain.tokens);
   const token = list.find((t) => t.symbol.toLowerCase() === String(b.coin ?? "").toLowerCase());
-  if (!token) throw new Error(`Name a coin Earmark offers: ${list.map((t) => t.symbol).join(", ")}.`);
+  if (!token) throw new Error(`Name a coin Earmark offers on ${chain.name}: ${list.map((t) => t.symbol).join(", ")}.`);
   if (!b.destination || !isAddress(b.destination) || b.destination.toLowerCase() === zeroAddress) {
     throw new Error("Give the wallet the money is locked to, as a 0x address.");
   }
@@ -60,17 +71,19 @@ export function checkDriveRequest(b: Partial<DriveRequest>) {
   if (["USDT", "USDC", "USAT"].includes(token.symbol) && target > parseUnits(String(LIMITS.maxUsd), token.decimals)) {
     throw new Error(`An agent may open a drive of up to ${LIMITS.maxUsd} ${token.symbol}.`);
   }
-  return { token, destination, label, target };
+  return { token, destination, label, target, chain };
 }
 
-function links(id: number) {
+function links(id: number, chain: ChainDef = celoChain()) {
   const code = driveCode(id);
   return {
     id,
     code,
+    chain: chain.key,
     page: `${env.PUBLIC_URL}/d/${code}`,
     api: `${env.PUBLIC_URL}/api/drive/${code}`,
-    pay: `${env.PUBLIC_URL}/x402/drive/${code}?amt=<amount>&name=<name>`,
+    // x402 settles on Celo; a drive elsewhere is paid from a wallet on its page.
+    pay: chain.key === "celo" ? `${env.PUBLIC_URL}/x402/drive/${code}?amt=<amount>&name=<name>` : null,
   };
 }
 
@@ -84,7 +97,7 @@ export const openDriveHandler: RequestHandler = async (req, res) => {
     const agent = await verifySelfRequest(req as Request & { rawBody?: Buffer });
     const d = checkDriveRequest((req.body ?? {}) as Partial<DriveRequest>);
     await takeSlot(agent.agentId);
-    const { id, hash } = await createDriveOnchain({ token: d.token.address, destination: d.destination, target: d.target, deadline: 0n, label: d.label });
+    const { id, hash } = await createDriveOnchain({ token: d.token.address, destination: d.destination, target: d.target, deadline: 0n, label: d.label, chain: d.chain });
     await insertDrive({
       id: Number(id),
       chat_id: `agent:${agent.agentId}`,
@@ -97,7 +110,7 @@ export const openDriveHandler: RequestHandler = async (req, res) => {
       collector_name: `Self agent ${agent.agentId}`,
       created_tx: hash,
     });
-    res.json({ ...links(Number(id)), tx: hash, coin: d.token.symbol, destination: d.destination, target: d.target.toString(), openedFor: `Self agent ${agent.agentId}` });
+    res.json({ ...links(Number(id), d.chain), tx: hash, coin: d.token.symbol, destination: d.destination, target: d.target.toString(), openedFor: `Self agent ${agent.agentId}` });
   } catch (e) {
     fail(res, e);
   }

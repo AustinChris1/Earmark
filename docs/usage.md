@@ -6,7 +6,7 @@ Add [@Earmarked_bot](https://t.me/Earmarked_bot) to the group and send `/menu`. 
 
 | Button | What happens |
 |---|---|
-| ➕ **New drive** | Pick a coin, reply with the amount, paste the wallet it pays, name it, confirm |
+| ➕ **New drive** | Pick a coin, reply with the amount, paste the wallet it pays, name it, confirm. When Earmark is live on more than one network, it asks which network first |
 | ⚡ **Pay a Nigerian Bill** | Electricity or airtime, the provider, the meter or phone number, a preset amount, the coin, confirm |
 | 🌍 **Airtime abroad** | The country, the network, the number with its country code, a top-up, the coin, confirm |
 | ➗ **Split evenly** | Divides the drive between everyone the bot has seen in the group. Anyone missed taps **Count me in** |
@@ -22,7 +22,7 @@ Every drive card also carries **Set instalments** and **Close drive**. Only the 
 
 Open <https://earmark.chat/app> and connect a wallet.
 
-- **New drive, Pay an address:** the same as the bot, from your own wallet. You can close it yourself.
+- **New drive, Pay an address:** the same as the bot, from your own wallet. You can close it yourself. When Earmark is live on more than one network, pick it first: each option says which coins it holds, and your wallet is asked to switch to it.
 - **New drive, Pay a bill:** Nigerian electricity, Nigerian airtime or airtime abroad, with a live price. The drive opens from your wallet with Earmark as the locked payee, then you sign once to attach the bill. Only your wallet can see the token afterwards.
 - **Have a link?** Paste a pay link or a drive number to open it.
 
@@ -33,9 +33,9 @@ No Telegram is needed for any of it.
 1. Open the link from the chat, or scan its QR code with your phone's wallet browser.
 2. The list opens on the coins that can pay this drive. Search if you hold another one. Each coin names its country, so Argentine pesos and Mexican pesos stay distinct.
 3. Confirm in your wallet. Paying in the drive's own coin takes two approvals the first time; paying in another coin is one transfer to Earmark, which swaps and pays.
-4. The chat announces it, with a Celoscan receipt.
+4. The chat announces it, with a receipt on the drive's own explorer (Celoscan, or Basescan for a drive on Base).
 
-Wallets that work: MiniPay's browser, MetaMask, Rabby, Valora, or any Celo wallet with a browser.
+Wallets that work: MiniPay's browser, MetaMask, Rabby, Valora, or any Celo wallet with a browser. A drive on another network says so at the top of its page, and your wallet is asked to switch to that network; MiniPay is Celo only.
 
 ## Which coin to collect
 

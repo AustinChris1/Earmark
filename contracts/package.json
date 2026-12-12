@@ -6,6 +6,9 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "deploy:celo": "hardhat run scripts/deploy.ts --network celo",
+    "deploy:base": "hardhat run scripts/deploy.ts --network base",
+    "deploy:arbitrum": "hardhat run scripts/deploy.ts --network arbitrum",
+    "deploy:polygon": "hardhat run scripts/deploy.ts --network polygon",
     "node": "hardhat node",
     "seed:local": "hardhat run scripts/seed-local.ts --network localhost"
   },

@@ -5,6 +5,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 /// Routes every contribution straight to the drive's locked destination; the contract never holds funds.
+///
+/// The contract live on Celo (0x93316de31b4f891c56cf3b65a3f96aa6b04192ae) was deployed from this file
+/// at commit 1543987, without the arrival check in `contribute`. Every later deployment carries it.
 contract Earmark {
     using SafeERC20 for IERC20;
 
@@ -41,6 +44,7 @@ contract Earmark {
     error OverTarget();
     error NotCollector();
     error ZeroAmount();
+    error ShortTransfer();
 
     function createDrive(
         address token,
@@ -75,7 +79,17 @@ contract Earmark {
 
         d.raised += amount;
         contributionOf[id][msg.sender] += amount;
-        IERC20(d.token).safeTransferFrom(msg.sender, d.destination, amount);
+        // A coin that takes a fee on transfer would credit the drive with more than reached the
+        // destination. Count only what arrived. When the payer is the destination, nothing moves and
+        // the balance cannot show it, so there is nothing to check.
+        IERC20 token = IERC20(d.token);
+        if (msg.sender == d.destination) {
+            token.safeTransferFrom(msg.sender, d.destination, amount);
+        } else {
+            uint256 before = token.balanceOf(d.destination);
+            token.safeTransferFrom(msg.sender, d.destination, amount);
+            if (token.balanceOf(d.destination) - before < amount) revert ShortTransfer();
+        }
 
         emit Contributed(id, msg.sender, amount, d.raised, memo);
         if (d.target != 0 && d.raised == d.target) {

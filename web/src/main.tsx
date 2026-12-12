@@ -22,8 +22,16 @@ window.ethereum?.on?.("accountsChanged", (accounts) => {
   if (a) notify.connected(getAddress(a));
   else notify.info("Wallet disconnected");
 });
+// Only a network Earmark does not run on is worth a word; the list comes from the server, Celo if it cannot say.
 window.ethereum?.on?.("chainChanged", (id) => {
-  if (Number(id) !== 42220) notify.info("Your wallet left Celo", "Earmark will ask to switch back when you pay.");
+  void fetch("/api/config")
+    .then((r) => r.json())
+    .then((c: { chains?: { id: number }[] }) => (c.chains?.length ? c.chains.map((x) => x.id) : [42220]))
+    .catch(() => [42220])
+    .then((live) => {
+      if (live.includes(Number(id))) return;
+      notify.info(live.length > 1 ? "Your wallet is on a network Earmark does not use" : "Your wallet left Celo", "Earmark will ask to switch when you pay.");
+    });
 });
 
 createRoot(document.getElementById("root")!).render(

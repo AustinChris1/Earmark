@@ -210,7 +210,13 @@ function Tilt({ children, className = "", style }: { children: React.ReactNode; 
   );
 }
 
-function Hero() {
+/** "Live on Celo", or "Live on Celo and Base" once a second contract is live. */
+function liveOn(chains: string[] | undefined): string {
+  const names = chains?.length ? chains : ["Celo"];
+  return `Live on ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`}`;
+}
+
+function Hero({ chains }: { chains?: string[] }) {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -261,7 +267,7 @@ function Hero() {
           {[
             [<Trophy key="t1" className="h-4 w-4" style={{ color: "var(--accent)" }} />, "Best Stablecoin Adoption"],
             [<Trophy key="t2" className="h-4 w-4" style={{ color: "var(--accent)" }} />, "1st, USA₮ with x402"],
-            [<img key="c" src="/logos/celo.png" alt="" className="h-4 w-4 rounded" />, "Live on Celo"],
+            [<img key="c" src="/logos/celo.png" alt="" className="h-4 w-4 rounded" />, liveOn(chains)],
           ].map(([icon, label]) => (
             <motion.li
               key={String(label)}
@@ -938,7 +944,7 @@ export function Landing() {
   return (
     <Shell>
       <main>
-        <Hero />
+        <Hero chains={stats?.chains} />
 
         {/* What a drive can pay */}
         <section className="py-24" style={{ background: "var(--bg-sunken)" }}>

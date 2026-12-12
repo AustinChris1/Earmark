@@ -1,4 +1,5 @@
 import { createPublicClient, createWalletClient, custom, defineChain, getAddress, http, type Address } from "viem";
+import type { ChainInfo } from "./api";
 
 export type Config = {
   earmark: Address;
@@ -8,7 +9,41 @@ export type Config = {
   explorer: string;
   agent: Address;
   tokens: Record<string, { symbol: string; address: Address; decimals: number; feeCurrency: Address | null }>;
+  /** Every chain with a live contract, Celo first. Missing from older servers: Celo only. */
+  chains?: ChainInfo[];
 };
+
+const CELO_NATIVE = { name: "CELO", symbol: "CELO", decimals: 18 };
+
+/** Celo, described from the config's own fields, for a server that does not list chains. */
+export function celoInfo(cfg: Config): ChainInfo {
+  return {
+    key: "celo",
+    id: cfg.chainId,
+    name: cfg.chainId === 42220 ? "Celo" : "Local",
+    native: CELO_NATIVE,
+    rpcUrl: cfg.rpcUrl,
+    explorer: cfg.explorer,
+    explorerName: "Celoscan",
+    earmark: cfg.earmark,
+    color: "#FCFF52",
+    slot: 0,
+    tokens: cfg.tokens,
+  };
+}
+
+export const chainsOf = (cfg: Config): ChainInfo[] => (cfg.chains?.length ? cfg.chains : [celoInfo(cfg)]);
+
+export function viemChain(c: Pick<ChainInfo, "id" | "name" | "native" | "rpcUrl">) {
+  return defineChain({ id: c.id, name: c.name, nativeCurrency: c.native, rpcUrls: { default: { http: [c.rpcUrl] } } });
+}
+
+export const publicOn = (c: ChainInfo) => createPublicClient({ chain: viemChain(c), transport: http(c.rpcUrl) });
+
+export function walletOn(c: ChainInfo, account: Address) {
+  if (!window.ethereum) throw new Error("No wallet found.");
+  return createWalletClient({ chain: viemChain(c), account, transport: custom(window.ethereum) });
+}
 
 declare global {
   interface Window {
@@ -70,8 +105,19 @@ export async function connect(cfg: Config): Promise<Address> {
  * from a client whose chain differs from the wallet's, so switch first, adding Celo if it is missing.
  * MiniPay is Celo only and does not implement these methods, so it is left alone.
  */
-export async function ensureChain(target: { chainId: number; rpcUrl: string; explorer?: string }): Promise<void> {
+export async function ensureChain(target: {
+  chainId: number;
+  rpcUrl: string;
+  explorer?: string;
+  name?: string;
+  native?: { name: string; symbol: string; decimals: number };
+}): Promise<void> {
   const eth = window.ethereum;
+  const name = target.name ?? (target.chainId === 42220 ? "Celo" : "Local");
+  // MiniPay lives on Celo and nowhere else: a drive on another network has to be paid from another wallet.
+  if (eth?.isMiniPay && target.chainId !== 42220 && target.name) {
+    throw new Error(`This drive is on ${name}, and MiniPay only works on Celo. Open the link in MetaMask, Coinbase Wallet or another wallet that has ${name}.`);
+  }
   if (!eth || eth.isMiniPay) return;
   const wanted = `0x${target.chainId.toString(16)}`;
   const current = (await eth.request({ method: "eth_chainId" }).catch(() => null)) as string | null;
@@ -81,14 +127,14 @@ export async function ensureChain(target: { chainId: number; rpcUrl: string; exp
   } catch (e) {
     const err = e as { code?: number; message?: string };
     const unknownChain = err.code === 4902 || /4902|unrecognized|not (been )?added/i.test(err.message ?? "");
-    if (!unknownChain) throw new Error("Switch your wallet to Celo and try again.");
+    if (!unknownChain) throw new Error(`Switch your wallet to ${name} and try again.`);
     await eth.request({
       method: "wallet_addEthereumChain",
       params: [
         {
           chainId: wanted,
-          chainName: target.chainId === 42220 ? "Celo" : "Local",
-          nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 },
+          chainName: name,
+          nativeCurrency: target.native ?? CELO_NATIVE,
           rpcUrls: [target.rpcUrl],
           ...(target.explorer ? { blockExplorerUrls: [target.explorer] } : {}),
         },

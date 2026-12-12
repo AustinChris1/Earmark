@@ -1,5 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { TOKENS } from "./config.js";
+import type { ChainDef } from "./chains.js";
 import { PROVIDERS, type BillCategory } from "./abapay.js";
 
 // Callback payloads stay short: Telegram caps callback_data at 64 bytes.
@@ -17,6 +18,7 @@ export const CB = {
   cancelNew: "nw:no",
   newToken: (symbol: string) => `nw:t:${symbol}`,
   newMoreTokens: "nw:more",
+  newChain: (key: string) => `nw:c:${key}`,
   billStart: "bl:start",
   billCategory: (c: "E" | "A") => `bl:cat:${c}`,
   billProvider: (key: string) => `bl:p:${key}`,
@@ -85,8 +87,24 @@ export function coinName(symbol: string): string {
 // The coins most drives use; everything else is one tap away.
 const COMMON = ["USDT", "USDC", "USAT", "cNGN", "wARS", "wBRL"];
 
-export function newTokenKeyboard(all = false) {
+/** Which network a new drive opens on. Only shown when Earmark is live on more than one. */
+export function newChainKeyboard(chains: ChainDef[]) {
   const kb = new InlineKeyboard();
+  for (const c of chains) {
+    const what = c.key === "celo" ? "every coin, bills" : Object.values(c.tokens).map((t) => coinName(t.symbol)).join(", ");
+    kb.text(`${c.name} · ${what}`, CB.newChain(c.key)).row();
+  }
+  return kb.text("Cancel", CB.cancelNew);
+}
+
+export function newTokenKeyboard(all = false, chain?: ChainDef) {
+  const kb = new InlineKeyboard();
+  // Another chain has a short list of dollars and no bills: every coin, and nothing else.
+  if (chain && chain.key !== "celo") {
+    const list = Object.values(chain.tokens).map((t) => t.symbol);
+    list.forEach((s) => kb.text(coinName(s), CB.newToken(s)));
+    return kb.row().text("Cancel", CB.cancelNew);
+  }
   const symbols = all ? Object.values(TOKENS).map((t) => t.symbol) : COMMON;
   symbols.forEach((s, i) => {
     kb.text(coinName(s), CB.newToken(s));

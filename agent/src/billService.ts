@@ -1,4 +1,5 @@
 import { getAddress, parseAbi, verifyMessage, type Address, type Hex } from "viem";
+import { requireCelo } from "./chains.js";
 import { CELO_CHAIN_ID, env, tokenByAddress, tokenBySymbol } from "./config.js";
 import { account, publicClient, readDrive, refundFromAgent, tagSuffix, walletClient } from "./chain.js";
 import { lookupSettledBill, payBill, PROVIDERS, quoteBill, vendPhase, type Bill, type BillResult, type IntlBill } from "./abapay.js";
@@ -148,6 +149,7 @@ type AttachAbroad = { country: string; operator: string; plan: string };
 export async function attachBill(a: { driveId: number; number: string; coin: string; signature: Hex } & (AttachNigerian | AttachAbroad)) {
   const coin = BILL_COINS.find((c) => c === a.coin);
   if (!coin) throw new Error("A bill drive collects USA₮ or USD₮.");
+  requireCelo(a.driveId, "A bill");
   if (await getBill(a.driveId)) throw new Error("That drive already pays a bill.");
   const d = await readDrive(BigInt(a.driveId));
   if (d.destination.toLowerCase() !== account.address.toLowerCase()) {

@@ -1,5 +1,6 @@
 import { formatUnits } from "viem";
-import { tokenByAddress, type TokenInfo } from "./config.js";
+import { type TokenInfo } from "./config.js";
+import { addressUrl, chainOfDrive, tokenOfDrive } from "./chains.js";
 import type { DriveRow, InstalmentRow, PaymentRow, ShareRow } from "./db.js";
 
 export function fmt(amount: bigint | string, token: TokenInfo): string {
@@ -43,7 +44,8 @@ export function progressBar(raised: bigint, target: bigint): string {
 }
 
 export function driveCard(d: DriveRow, payments: PaymentRow[], _publicUrl: string, holdsPool = false): string {
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
+  const home = chainOfDrive(d.id);
   const raised = sumPaid(payments);
   const target = BigInt(d.target);
   const show = (n: bigint) => (holdsPool ? exactAmount(n, token) : fmt(n, token));
@@ -62,7 +64,7 @@ export function driveCard(d: DriveRow, payments: PaymentRow[], _publicUrl: strin
       "",
       "The pool waits in Earmark's wallet until the bill is paid:",
       `<code>${d.destination}</code>`,
-      `<a href="https://celoscan.io/address/${d.destination}">Check it on Celoscan</a>`,
+      `<a href="${addressUrl(home, d.destination)}">Check it on ${home?.explorerName ?? "Celoscan"}</a>`,
     );
     if (!d.closed && target === 0n) {
       lines.push("Send this coin here, or pay with the button. A transfer counts when only one open drive can take it.");
@@ -76,7 +78,7 @@ export function driveCard(d: DriveRow, payments: PaymentRow[], _publicUrl: strin
       "",
       `🔒 Pays only to this address, locked when the drive opened:`,
       `<code>${d.destination}</code>`,
-      `<a href="https://celoscan.io/address/${d.destination}">Check it on Celoscan</a>`,
+      `<a href="${addressUrl(home, d.destination)}">Check it on ${home?.explorerName ?? "Celoscan"}</a>`,
     );
   }
   if (d.deadline) lines.push(`Closes ${new Date(d.deadline * 1000).toUTCString()}`);
@@ -85,7 +87,7 @@ export function driveCard(d: DriveRow, payments: PaymentRow[], _publicUrl: strin
 }
 
 export function tallyText(d: DriveRow, payments: PaymentRow[], shares: ShareRow[]): string {
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const raised = sumPaid(payments);
   const target = BigInt(d.target);
   const byPayer = new Map<string, bigint>();
@@ -124,7 +126,7 @@ export function dueLabel(ts: number): string {
 }
 
 export function planText(d: DriveRow, inst: InstalmentRow[]): string {
-  const token = tokenByAddress(d.token)!;
+  const token = tokenOfDrive(d.id, d.token)!;
   const byMember = new Map<string, InstalmentRow[]>();
   for (const r of inst) {
     const list = byMember.get(r.tg_id) ?? [];
