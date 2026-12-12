@@ -1,12 +1,14 @@
 import type { RequestHandler } from "express";
+import { signedBy } from "./paymentHeader.js";
 
 /**
  * Self Agent ID on Earmark's x402 routes, checked on Celo mainnet.
  *
  * The thrift-round seat requires it: an agent with no signature is turned away before any price is
  * offered. A drive payment does not: people and unsigned agents still pay as before. An agent that
- * does sign a drive payment is checked before the 402 and again before settling; a bad signature is
- * refused, and a good one is recorded with the payment as that Self agent's.
+ * does sign a drive payment is checked before the 402 and again on the paying request; a bad signature is
+ * refused, and a good one is recorded with the payment as that Self agent's. On the paying request the
+ * wallet that signed the payment must be the Self agent's own, so one agent's ID cannot vouch for another wallet.
  */
 
 export function unsignedRefusal(): { served: false; reason: string } {
@@ -49,6 +51,16 @@ function hasAgentHeaders(req: { header: (name: string) => string | undefined }):
   return ["x-self-agent-signature", "x-self-agent-key", "x-self-agent-keytype"].some((name) => req.header(name));
 }
 
+/**
+ * The paying wallet has to be the Self agent's own. A request with no payment yet (asking for the price)
+ * passes. A payment whose agent address is unknown is refused rather than trusted.
+ */
+export function payerIsAgent(payer: string | null, agentAddress: string | undefined): boolean {
+  if (!payer) return true;
+  if (!agentAddress) return false;
+  return payer.toLowerCase() === agentAddress.toLowerCase();
+}
+
 /** Where a verified Self agent's ID is left for the drive handler. */
 export const SELF_AGENT_LOCAL = "selfAgentId";
 
@@ -71,6 +83,12 @@ async function driveSignature(req: Parameters<RequestHandler>[0], res: Parameter
   }
   if (!result.valid || result.agentId <= 0n) {
     res.status(401).json({ error: `Self Agent ID did not verify: ${result.error ?? "not a registered agent"}.` });
+    return;
+  }
+  const { payer } = signedBy(req.header("payment-signature") ?? req.header("x-payment"));
+  // The address the verifier recovered from the signature, never a header the caller could set.
+  if (!payerIsAgent(payer, result.agentAddress)) {
+    res.status(401).json({ error: "The payment must come from the Self agent's own wallet." });
     return;
   }
   res.locals[SELF_AGENT_LOCAL] = Number(result.agentId);

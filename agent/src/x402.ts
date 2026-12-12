@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { RequestHandler, Request, Response } from "express";
 import { paymentMiddlewareFromConfig } from "@x402/express";
 import { HTTPFacilitatorClient, type HTTPRequestContext } from "@x402/core/server";
-import { decodePaymentSignatureHeader } from "@x402/core/http";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { formatUnits, getAddress, isAddress, isHex, parseAbi, parseUnits, type Address, type Hex } from "viem";
 import { env, tokenByAddress, tokenBySymbol, X402_FACILITATOR, X402_NETWORK } from "./config.js";
@@ -10,6 +9,9 @@ import { account, contributeFromAgent, pastDeadline, publicClient, readDrive } f
 import { addIntent, getIntent, markForwarded, pendingIntents } from "./db.js";
 import { parseDriveRef } from "./driveCode.js";
 import { SELF_AGENT_LOCAL } from "./agentGate.js";
+import { signedBy } from "./paymentHeader.js";
+
+export { signedBy };
 import { parseSeatAmount } from "./round.js";
 import { addRoundSeat, loadRound, seatPrice } from "./roundService.js";
 
@@ -115,21 +117,6 @@ export function x402Middleware(): RequestHandler {
   return paymentMiddlewareFromConfig(routes, facilitator, [
     { network: X402_NETWORK, server: new ExactEvmScheme() },
   ]);
-}
-
-/** The wallet that signed this x402 payment, and the EIP-3009 nonce that identifies it on chain. */
-export function signedBy(header: string | undefined): { payer: Address | null; nonce: Hex | null } {
-  if (!header) return { payer: null, nonce: null };
-  try {
-    const p = decodePaymentSignatureHeader(header) as { payload?: { authorization?: { from?: string; nonce?: string } } };
-    const a = p.payload?.authorization;
-    return {
-      payer: a?.from && isAddress(a.from) ? getAddress(a.from) : null,
-      nonce: a?.nonce && isHex(a.nonce) && a.nonce.length === 66 ? (a.nonce as Hex) : null,
-    };
-  } catch {
-    return { payer: null, nonce: null };
-  }
 }
 
 // Runs only once the middleware has accepted payment; records the intent and lets the sweeper forward it.
