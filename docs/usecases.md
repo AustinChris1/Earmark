@@ -1,84 +1,84 @@
 # What people use it for
 
-Earmark does one thing: a group puts money together, and it can only reach the place that was named when the collection opened. That one rule fits a lot of situations where someone currently has to be trusted to pass money on.
+**In short:** whenever a group puts money together and someone currently has to be trusted to pass it on, Earmark can be that someone, except it can't spend the money on anything else.
 
-Two kinds of collection, and it is worth knowing which you need:
+There are two kinds of collection, and it helps to know which one you need:
 
-- **To a wallet.** The money goes straight to a locked address, in the same transaction as the payment. Earmark never holds it.
-- **To a bill.** Some things have no wallet: a phone number, a prepaid meter. The group collects into Earmark's wallet, Earmark pays the provider, and anything unused comes back. This is the only case where Earmark holds money, and only until the bill is paid.
+- **To a wallet.** The money goes straight to a locked address, in the same step as the payment. Earmark never holds it.
+- **To a bill.** Some things have no wallet: a phone number, a prepaid meter. The group collects into Earmark's wallet, Earmark pays the provider, and anything unused comes back. This is the only time Earmark holds money, and only until the bill is paid.
 
 ---
 
 ## 1. Rent for a parent in another country
 
-Four siblings in three countries pay their mother's rent. Today one of them collects everything and sends it on, and everyone else takes it on trust.
+Four siblings in three countries pay their mum's rent. Today one of them collects everything and sends it on, and everyone else just hopes.
 
-Open a collection in the landlord's currency, locked to the landlord's wallet. Each sibling pays in whatever they hold, naira, reais or dollars, and Earmark swaps it on the way, so the landlord only ever receives the currency the rent is set in. Nobody has to be the treasurer.
+Open a collection locked to the landlord's wallet. Each sibling pays in whatever they hold (naira, reais, dollars) and Earmark swaps it on the way, so the landlord only ever receives the currency the rent is set in. Nobody has to be the treasurer.
 
 ## 2. School fees
 
-A family pays a term's fees for a child. The fear is not theft, it is that the money arrives and gets spent on something urgent before it reaches the school.
+A family pays a term's fees. The fear isn't theft. It's that the money arrives, something urgent comes up, and it gets spent before it reaches the school.
 
-Lock the collection to the school's wallet. Everyone can see the total, who has paid, and that the destination cannot be changed, including by whoever opened it.
+Lock the collection to the school's wallet. Everyone sees the total, who has paid, and that the destination can't change, not even by whoever opened it.
 
 ## 3. The light bill at home
 
-Nobody wants to be the one who tops up the meter every month and chases people afterwards.
+Nobody wants to be the one who tops up the meter every month and then chases everyone.
 
-Open a bill collection for the meter number. When it fills, Earmark buys the units itself and posts the token in the group. Unused money goes back to the people who paid.
+Open a bill collection for the meter number. When it fills, Earmark buys the units and posts the token in the group. Unused money goes back. Make it monthly and it opens itself again next month.
 
 ## 4. Airtime for a parent
 
-The smallest and most common one. A top-up for a phone, split between siblings, with no argument about who sent what.
+The smallest and most common one: a phone top-up split between siblings, with no argument about who sent what.
 
-A bill collection for the phone number. It works for a Nigerian line, and for a number in many other countries.
+A bill collection for the phone number. It works for a Nigerian line, and for numbers in 140+ countries. If the usual provider is down, Earmark tries a second one before giving up.
 
 ## 5. A group trip
 
 Six friends book flights. One person pays the airline and spends weeks collecting from everyone else.
 
-Lock the collection to the wallet of whoever is booking, split it evenly, and let the bot do the chasing. Everyone gets their own link, and the tally says who is still out.
+Lock the collection to the booker's wallet, split it evenly, and let the bot do the chasing. Everyone gets their own link, and the tally shows who's still out.
 
 ## 6. A savings circle
 
-In a rotating savings group, every month one member receives everyone's contribution. The whole thing runs on trust in whoever is holding the pot.
+In a rotating savings group (ajo, esusu, chama, tanda), one member gets everyone's contribution each month. The whole thing runs on trust in whoever holds the pot.
 
-Each month, open a collection locked to that month's recipient. The destination is fixed before anyone pays, and the record of who paid is in the chat and on chain. For one payout on a known date, `/round` does it in naira: tracked dollars are swapped on that date and sent only to the member whose turn it is.
+Each month, open a collection locked to that month's recipient. The destination is fixed before anyone pays, and the record of who paid lives in the chat and on chain.
 
 ## 7. Association dues
 
-A residents' association, an alumni group or a church collects a service charge from many people. The treasurer ends up reconciling bank transfers by hand.
+A residents' association, an alumni group or a church collects a monthly service charge. The treasurer ends up matching bank transfers by hand.
 
-One collection, one locked destination, and a tally that updates itself. Instalments spread it over weeks for people who cannot pay at once.
+One monthly collection, one locked destination, and a tally that keeps itself. Instalments help people who can't pay all at once, and members can let their wallet pay their share each month automatically.
 
 ## 8. A hospital bill
 
-The most painful version of the same problem, usually raised quickly between relatives who do not all know each other.
+The most painful version of the same problem, usually raised in a hurry between relatives who don't all know each other.
 
-Lock the collection to the hospital's wallet. People who have never met the organiser can still see where the money can go before they send any.
+Lock the collection to the hospital's wallet. People who've never met the organiser can see exactly where the money can go before they send any.
 
-## 9. A relative abroad who will not install anything
+## 9. A relative abroad who won't install anything
 
-Someone wants to help but has no local bank account and no interest in a new app.
+Someone wants to help, but has no local bank account and no interest in a new app.
 
-They open the link, pay from the wallet they already have, on Celo or one of four other chains, in whatever they hold, and that is the whole interaction. No Telegram, no account, no app.
+They open the link, pay from the wallet they already have (on Celo, Base, Arbitrum, Polygon or Optimism) in whatever they hold, and that's it. No Telegram, no account, no app.
 
-## 10. An agent paying on someone's behalf
+## 10. An AI agent paying for someone
 
-A person's own AI agent settles their share, with no wallet screen and no app.
+A person's own AI agent pays their share, with no wallet screen at all.
 
-Every open Celo collection is an x402 endpoint, so an agent pays with one command and the payment is counted in the group tally like any other. An agent with a Self Agent ID can also open the collection itself, and hear about every payment through a webhook.
+On Celo, every open collection can be paid by an agent in one command, and it counts in the group tally like any other payment. An agent with a Self Agent ID can open collections itself, and hear about every payment through a webhook.
 
-## 11. A club or a newsletter collecting in public
+## 11. A club or a newsletter raising money in public
 
-A community raising money for one thing wants the progress on its own website, not only in a chat.
+A community raising money for one thing wants the progress on its own website, not just in a chat.
 
-Open the drive, copy its badge onto the page, and add a webhook so the site can thank each payer as their share lands.
+Open the drive, put its badge on the page, and add a webhook so the site can thank each person the moment their share lands.
 
 ---
 
 ## When Earmark is the wrong tool
 
-- **Paying a person you simply trust.** Send them the money.
-- **Anything needing the destination changed later.** It cannot be changed, for anyone, for any reason, including a mistyped address. That is the product.
-- **A bill Earmark cannot pay and that has no wallet,** for example a water board that only takes bank transfers. The nearest thing is a collection locked to the wallet of whoever will pay it locally, who can then cash out to their bank.
+- **Paying someone you simply trust.** Just send them the money.
+- **Anything where the destination might need to change later.** It can't, for anyone, for any reason, including a typo. That's the whole point.
+- **A bill Earmark can't pay that has no wallet,** like a water board that only takes bank transfers. The closest you can get is a collection locked to whoever will pay it locally, who then cashes out to their bank.

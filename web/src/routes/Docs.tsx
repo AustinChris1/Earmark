@@ -38,11 +38,11 @@ type Page = { slug: string; title: string; blurb: string; icon: LucideIcon; cove
 
 const PAGES: Page[] = [
   { slug: "", title: "Overview", blurb: "What Earmark is, and the one limit worth knowing.", icon: Sparkles, cover: "/images/friends.webp", body: overview },
-  { slug: "usecases", title: "What people use it for", blurb: "Eleven situations the one rule fits, and when it is the wrong tool.", icon: Lightbulb, cover: "/images/buenos-aires.webp", body: usecases },
-  { slug: "how-it-works", title: "How it works", blurb: "What happens to a payment, from the chat to the meter.", icon: Workflow, cover: "/images/compound.webp", body: howItWorks },
-  { slug: "usage", title: "Using it", blurb: "The buttons, the website, and how to test it.", icon: BookOpen, cover: "/images/phone-yellow.webp", body: usage },
-  { slug: "build", title: "Build on Earmark", blurb: "The API, webhooks, the badge and the MCP server.", icon: Code2, body: build },
-  { slug: "architecture", title: "Architecture", blurb: "The contract, the agent, and how held money is kept safe.", icon: Cpu, cover: "/images/meter.webp", body: architecture },
+  { slug: "usecases", title: "What people use it for", blurb: "Eleven real situations, and when it is the wrong tool.", icon: Lightbulb, cover: "/images/buenos-aires.webp", body: usecases },
+  { slug: "how-it-works", title: "How it works", blurb: "What happens to your money, step by step.", icon: Workflow, cover: "/images/compound.webp", body: howItWorks },
+  { slug: "usage", title: "Using it", blurb: "The buttons, the website, and how to try it with a dollar.", icon: BookOpen, cover: "/images/phone-yellow.webp", body: usage },
+  { slug: "build", title: "Build on Earmark", blurb: "For developers and agents: the API, webhooks, badges and MCP.", icon: Code2, body: build },
+  { slug: "architecture", title: "Architecture", blurb: "The contract on five networks, the agent, and how held money is kept safe.", icon: Cpu, cover: "/images/meter.webp", body: architecture },
   { slug: "faq", title: "FAQ", blurb: "What people ask before they send money.", icon: HelpCircle, cover: "/images/house-chat.webp", body: faq },
   { slug: "roadmap", title: "Roadmap", blurb: "What is built, what Earmark depends on, and what is next.", icon: Map, cover: "/images/school.webp", body: roadmap },
   { slug: "privacy", title: "Privacy", blurb: "What Earmark keeps, and what is public on the chain.", icon: Shield, body: privacy },

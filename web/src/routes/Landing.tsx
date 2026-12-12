@@ -96,7 +96,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: "Can the destination change?", a: "No. It is written once. The contract has no owner and no withdraw." },
   {
     q: "What if the bill cannot be paid?",
-    a: "Everyone who paid into that bill drive gets their share back. For a phone top-up AbaPay cannot deliver, Earmark has a backup built: it buys the same top-up from Bitrefill, paid in USDC on Base a second after bridging it from Celo, before anyone is refunded. That backup is switched off until it has been tested with real money.",
+    a: "For a phone top-up AbaPay cannot deliver, Earmark tries Bitrefill before refunding anyone: the same top-up, paid in USDC on Base a second after bridging the price from Celo. If neither can deliver, everyone who paid gets their share back.",
   },
   {
     q: "Which money?",
