@@ -28,6 +28,7 @@ A wallet drive pays its destination in the same step, so Earmark never holds it.
 
 | Case | For how long | What happens to the rest |
 |---|---|---|
+| **A purchase drive** (airtime, data, a gift card through Bitrefill) | Until it's bought | Anything unused goes back to the people who paid, on the drive's own chain. If it can't be bought, everyone is refunded |
 | **A bill drive** (airtime, electricity) | Until the provider is paid | Anything unused goes back to the people who paid, in proportion. If the bill can't be delivered, everyone is refunded |
 | **A payment in another coin** | The seconds a swap takes | What the swap doesn't use goes back. If the swap can't run at the price you agreed to, your payment comes back |
 | **An agent's payment over x402** | Until it settles and is forwarded into the drive | If it can't be forwarded (say the drive filled or closed after you paid), it's kept on record and returned on request |
@@ -43,6 +44,9 @@ Earmark charges no fee. You pay:
 - The provider's price for a bill. A bill drive collects 2% more than the price, in case it moves, and returns what's not used.
 - Textile's swap fee of 0.01% when a payment is swapped. You're asked for up to 1% more than the quote, and what's not used comes back.
 - For a top-up bought through the Bitrefill backup, a few cents of bridge fees, taken from that 2% margin.
+- Bitrefill's price for a purchase drive. The drive collects 5% more, plus 5 cents, or 15 cents when it has to bridge from Celo or Optimism, and returns what's not used.
+
+A gift card is Bitrefill's product and the shop's: once its code is delivered to whoever opened the drive, using it, sharing it or losing it is between them, the shop and Bitrefill.
 
 Prices move. Earmark shows the most you'll pay before you pay it.
 
@@ -54,8 +58,8 @@ Earmark works with other services, each with its own terms:
 |---|---|
 | **Celo, Base, Arbitrum, Polygon, Optimism** | Run the contracts and settle every payment |
 | **AbaPay** | Pays bills |
-| **Bitrefill** | The backup for phone top-ups |
-| **Relay** | Moves a backup top-up's price between Celo and Base |
+| **Bitrefill** | Sells the airtime, data and gift cards a purchase drive buys, and is the backup for phone top-ups |
+| **Relay** | Moves a purchase's price to Base from Celo or Optimism, and back if it's refunded |
 | **Textile FX** | Swaps one coin into another |
 | **Ripio** | Lets you buy or cash out local money, in links you choose to open |
 | **Self** | Checks a person or an agent, when you choose to verify |

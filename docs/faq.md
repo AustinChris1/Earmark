@@ -32,6 +32,12 @@ On a bill drive, unused money comes back after the provider is paid. If the bill
 
 Earmark tries Bitrefill, a second provider, before refunding anyone: the same network, for exactly what the group collected. It pays Bitrefill on Base, moving the money from Celo in about a second for a few cents. If that fails too, everyone is refunded. Electricity always goes through AbaPay.
 
+## Can we buy a gift card or airtime together?
+
+Yes, from any of the five chains. In Telegram tap **🛍 Airtime & gift cards**. On the website go to **New drive → Buy something**. Pick a phone top-up, a data bundle or a gift card, and the chain your group holds USDC on. When the drive is full, Earmark buys it from Bitrefill with that money. Unused money goes back on the same chain. If it can't be bought, everyone is refunded.
+
+A gift card's code goes only to the person who opened the drive. Earmark keeps it so it can show it to them again, and never posts it to the group.
+
 ## Which wallets and coins work?
 
 Any wallet with a browser or a connect button: MetaMask, Rabby, Coinbase Wallet, Valora, MiniPay's browser.

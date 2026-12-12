@@ -13,7 +13,7 @@ another agent  ─┘        │            ├─► Earmark.sol on Arbitrum �
                          ├─ webhooks ──── signed POSTs to apps when a drive is paid, fills, closes
                          ├─ Textile FX ── swaps pesos, reais, naira, rupiah, dollars
                          ├─ AbaPay ────── pays bills over x402
-                         ├─ Bitrefill ─── the backup for phone top-ups, paid on Base
+                         ├─ Bitrefill ─── airtime and gift cards from any chain, and the backup for top-ups
                          ├─ Relay ─────── moves the top-up's price from Celo to Base and back
                          ├─ Altana ────── members' wallets that pay a share each month
                          ├─ buy ───────── buys a model and a backup node, per call
@@ -75,7 +75,8 @@ The four newer copies share an address because the agent's key deployed Earmark 
 | `corridor.ts`, `corridorService.ts`, `textile.ts` | Paying in another coin: quote, firm price, swap, contribute, return the rest |
 | `bills.ts`, `billService.ts` | Bill drives: price, pay, return change, refund failures |
 | `abapay.ts`, `abapayIntl.ts` | AbaPay's x402 endpoint and its international catalogue |
-| `topups.ts`, `bitrefill.ts`, `relay.ts` | The backup for phone top-ups: Bitrefill, paid on Base after bridging the price from Celo through Relay |
+| `topups.ts`, `bitrefill.ts`, `relay.ts` | Paying Bitrefill from any chain: directly in USDC on Base, Arbitrum and Polygon, or on Base after bridging from Celo or Optimism through Relay. Used by the top-up backup and by purchase drives |
+| `shop.ts`, `shopBot.ts` | Purchase drives: Bitrefill's catalogue, the price in dollars, buying when the drive fills, change and refunds on the drive's own chain, and the gift card code for the opener only. `shopBot.ts` is the Telegram flow |
 | `ripio.ts` | Ripio links to buy or cash out local money |
 | `buy.ts` | Pays services on [buy](https://usebuy.ai) over x402, capped per day, logged at `/api/buy` |
 | `verify.ts` | Self: nonce, signature, session, badge check |
@@ -89,6 +90,7 @@ The agent wallet holds money in a few cases: a bill drive's pot, a payment waiti
 - **x402:** a payment is forwarded only when the coin's `authorizationState` says that exact authorisation was used.
 - **Swaps:** each payment is a row tied to its own transaction, handled one at a time. Every path ends with the drive paid and the rest returned, or everything returned.
 - **Bills:** change and refunds go to the real payer behind every payment, including swapped and x402 ones. If AbaPay took the money but didn't deliver, the refund waits until AbaPay's own refund is seen on chain. A sweeper finishes those, and catches any full drive whose last payment was missed.
+- **Purchase drives:** one purchase at a time, like bills. Before anything leaves the pool, any refusal pays everyone back on the drive's chain. A purchase is recorded as bought before the change goes back, so a crash while refunding can never buy it twice. A gift card's code is stored so the opener can see it again, and is never in the drive's public data or the group chat.
 - **The Bitrefill backup:** once the price is bridged to Base, nobody is refunded from Celo until the money is provably back. Every step (bridging, paid, refunding, returning) is recorded before it happens, so a restart carries on where it stopped. Every transaction Relay asks the agent to sign is checked first: right network, from the agent, no native coin, and an approval no bigger than the quote. Bitrefill's invoice must state its USDC amount three ways that agree, and fit what the group collected.
 
 ## Paying a bill without an account

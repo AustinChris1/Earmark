@@ -9,7 +9,8 @@ Add [@Earmarked_bot](https://t.me/Earmarked_bot) to your group and send `/menu`.
 | Button | What it does |
 |---|---|
 | ➕ **New drive** | Pick the network, the coin, the amount and the wallet it pays, give it a name, confirm |
-| ⚡ **Pay a Nigerian Bill** | Electricity or airtime: pick the provider, enter the meter or phone number, pick an amount and a coin, confirm |
+| ⚡ **Pay a bill** | Electricity or airtime: pick the provider, enter the meter or phone number, pick an amount and a coin, confirm |
+| 🛍 **Airtime & gift cards** | Airtime or a gift card, then the country and the network or shop. For airtime, send the phone number. Pick an amount and the chain the group holds USDC on, then confirm. Earmark buys it through Bitrefill when the drive fills |
 | 🌍 **Airtime abroad** | Pick the country and network, enter the number with its country code, pick a top-up and a coin, confirm |
 | ➗ **Split evenly** | Divides the drive between everyone the bot has seen in the group. Anyone it missed taps **Count me in** |
 | 💳 **Pay my share** | Your own pay link, as a button and a QR code |
@@ -18,6 +19,8 @@ Add [@Earmarked_bot](https://t.me/Earmarked_bot) to your group and send `/menu`.
 | 🗓 **Instalments** | Spreads each share over days, weeks or months |
 | 🔁 **Monthly** | Collections in this chat that open again every month, with Pause, Resume and Stop. On Celo, members also get 🤖 **Pay my share automatically** |
 | ✅ **Verify me** | Prove you're a real person with Self, once |
+
+When a gift card is bought, the group gets a message with **🔑 Show my code**. Tapping it shows the code in a pop-up that only the person who opened the drive can see; anyone else who taps is told no. `/shop` opens the same flow.
 
 Every drive card also has **Set instalments**, **Close drive**, **🔁 Repeat monthly** and **🖼 Website badge**. Only the person who opened a drive can close it or make it monthly. The badge button gives you a snippet that shows the drive's progress on any website.
 
@@ -29,6 +32,7 @@ Go to <https://earmark.chat/app> and connect a wallet.
 
 - **New drive → Pay an address:** the same as the bot, from your own wallet. Pick the network first; each option says which coins it takes, and your wallet is asked to switch.
 - **New drive → Pay a bill:** Nigerian electricity, Nigerian airtime or airtime abroad, with a live price. The drive opens from your wallet with Earmark as the payee, then you sign once to attach the bill. Only your wallet can see the token afterwards.
+- **New drive → Buy something:** airtime, data or a gift card. Pick the country, the network or shop, the amount and the chain, and the live price shows what the drive collects in USDC. The drive opens from your wallet with Earmark as the payee, then you sign once to say what it buys. When it's bought, **I opened this drive: show the code** on the drive page shows a gift card's code to your wallet alone.
 - **Have a link?** Paste a pay link or a drive number to open it.
 - **On a drive you opened:** **Repeat it monthly** picks a day, **Put it on a website** copies the badge, and **Webhooks** sends a signed message to your server when it's paid, fills or closes. Each one asks your wallet to sign a message, never to send money. See [Build on Earmark](./build.md).
 
@@ -57,7 +61,7 @@ On Celo, Earmark accepts 26 stablecoins, each checked on chain before it was lis
 ## Try it with a dollar
 
 1. **Get about a dollar of USD₮ onto Celo.** Withdraw from an exchange on the Celo network, or buy some inside MiniPay.
-2. **Open a tiny bill drive:** ⚡ Pay a Nigerian Bill → MTN airtime → ₦100. It collects about 0.08 USD₮.
+2. **Open a tiny bill drive:** ⚡ Pay a bill → MTN airtime → ₦100. It collects about 0.08 USD₮.
 3. **Pay it from a different wallet** than the one that opened it.
 4. **Watch:** the airtime lands, the receipt is posted, and the unused 2% comes back to the payer.
 

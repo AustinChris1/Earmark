@@ -18,6 +18,8 @@ import {
   ChevronDown,
   Code2,
   FlaskConical,
+  Gift,
+  KeyRound,
   Globe2,
   GraduationCap,
   Home,
@@ -26,6 +28,8 @@ import {
   MessagesSquare,
   Repeat,
   ShieldCheck,
+  ShoppingBag,
+  Smartphone,
   Trophy,
   Users,
   Webhook,
@@ -83,6 +87,7 @@ const RAILS: { img: string; name: string; what: string }[] = [
   { img: "/logos/textile.svg", name: "Textile FX", what: "Swaps local money" },
   { img: "/logos/ripio.png", name: "Ripio", what: "Pesos and reais in and out" },
   { img: "/logos/abapay.png", name: "AbaPay", what: "Pays bills over x402" },
+  { img: "/logos/bitrefill.png", name: "Bitrefill", what: "Airtime and gift cards, any chain" },
   { img: "/logos/self.png", name: "Self", what: "Vouches for agents that open drives" },
   { img: "/logos/altana.svg", name: "Altana", what: "Wallets that pay a share monthly" },
   { img: "/logos/agentvault.svg", name: "Agent Vault", what: "Pays Earmark's own API calls" },
@@ -94,6 +99,10 @@ const FAQ: { q: string; a: string }[] = [
     a: "On a wallet drive, no: your payment goes to the locked address in the same transaction. On a bill drive, briefly: the pool waits in Earmark's wallet until the meter or phone is paid, then anything unused comes back.",
   },
   { q: "Can the destination change?", a: "No. It is written once. The contract has no owner and no withdraw." },
+  {
+    q: "Can we buy a gift card or airtime together?",
+    a: "Yes, from any of the five chains. Pick a phone top-up, a data bundle or a gift card (Bolt, Spar or Filmhouse in Nigeria; Uber, Target or Airbnb in the US; hundreds more), and the chain the group holds USDC on. When the drive is full Earmark buys it from Bitrefill. A gift card's code goes only to whoever opened the drive.",
+  },
   {
     q: "What if the bill cannot be paid?",
     a: "For a phone top-up AbaPay cannot deliver, Earmark tries Bitrefill before refunding anyone: the same top-up, paid in USDC on Base a second after bridging the price from Celo. If neither can deliver, everyone who paid gets their share back.",
@@ -112,7 +121,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which chains does it run on?",
-    a: "Celo, Base, Arbitrum, Polygon and Optimism, each with its own copy of the contract, verified on Sourcify. You pick the chain when you open a drive, and everyone pays on that chain. Bills, paying in another currency, x402 and shares that pay themselves run on Celo.",
+    a: "Celo, Base, Arbitrum, Polygon and Optimism, each with its own copy of the contract, verified on Sourcify. You pick the chain when you open a drive, and everyone pays on that chain. Buying airtime and gift cards through Bitrefill works on all five; AbaPay bills, paying in another currency, x402 and shares that pay themselves run on Celo.",
   },
   {
     q: "Can my app hear about payments?",
@@ -120,7 +129,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can an agent pay, or open a drive?",
-    a: "Both. Any agent can pay a share over x402 with no wallet screen. An agent with a Self Agent ID can also open drives and bill drives without holding gas, over an API or an MCP server.",
+    a: "Both. Any agent can pay a share over x402 with no wallet screen. An agent with a Self Agent ID can also open drives, bill drives and purchase drives without holding gas, over an API or an MCP server.",
   },
 ];
 
@@ -443,6 +452,100 @@ function Steps() {
             );
           })}
         </ol>
+      </div>
+    </section>
+  );
+}
+
+const BUYS: { icon: typeof Gift; what: string; chain: string; logo: string; how: string; state: string; fill: number }[] = [
+  { icon: Smartphone, what: "MTN ₦500 airtime", chain: "Celo", logo: "/logos/celo.png", how: "bridged to Base in a second", state: "Bought", fill: 1 },
+  { icon: Gift, what: "Bolt ₦5,000 gift card", chain: "Base", logo: "/logos/base.png", how: "paid directly", state: "Code for the opener", fill: 1 },
+  { icon: Gift, what: "Uber $25 gift card", chain: "Arbitrum", logo: "/logos/arbitrum.png", how: "paid directly", state: "3 of 5 paid", fill: 0.6 },
+];
+
+/** Buying together through Bitrefill, from whichever chain the group's dollars are on. */
+function BuyTogether() {
+  const still = useReducedMotion();
+  return (
+    <section className="mx-auto max-w-6xl px-5 pb-24">
+      <div className="grid items-center gap-12 md:grid-cols-[0.85fr_1.15fr]">
+        <div>
+          <SectionTitle>Airtime, data and gift cards. From any chain.</SectionTitle>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            Pick a top-up in 150+ countries or a gift card for a shop, and the chain your group holds USDC on. When the drive is full, Earmark buys it
+            from Bitrefill with that money and nothing else.
+          </p>
+          <ul className="mt-7 grid gap-4 text-[15px]">
+            <li className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>
+                <ShoppingBag className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block font-semibold">Five chains, one checkout</span>
+                <span style={{ color: "var(--text-muted)" }}>
+                  Paid directly on Base, Arbitrum and Polygon; bridged to Base through Relay from Celo and Optimism. Unused money comes back on the same chain.
+                </span>
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "var(--accent)", color: "var(--accent-ink)" }}>
+                <KeyRound className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block font-semibold">The code stays private</span>
+                <span style={{ color: "var(--text-muted)" }}>
+                  A gift card's code goes only to whoever opened the drive. If it cannot be bought, everyone gets their share back.
+                </span>
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        <motion.ol
+          className="grid gap-3"
+          initial={still ? false : "hidden"}
+          whileInView="show"
+          viewport={{ once: true, amount: 0.45 }}
+          variants={{ show: { transition: { staggerChildren: 0.28 } } }}
+          aria-label="Three purchase drives"
+        >
+          {BUYS.map((b, i) => {
+            const Icon = b.icon;
+            const done = b.fill >= 1;
+            return (
+              <motion.li
+                key={b.what}
+                className="flex items-center gap-4 rounded-2xl p-4"
+                style={{ background: i === 1 ? "var(--bg-raised)" : "var(--bg-sunken)", border: i === 1 ? "1px solid var(--line)" : "1px solid transparent", marginLeft: `${i * 1.25}rem` }}
+                variants={{ hidden: { opacity: 0, x: 24 }, show: { opacity: 1, x: 0, transition: { duration: 0.5, ease: EASE } } }}
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: done ? "var(--brand)" : "var(--bg)", color: done ? "var(--brand-ink)" : "var(--text)" }}>
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-lg leading-tight">{b.what}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+                    <img src={b.logo} alt="" className="h-3.5 w-3.5 rounded-full" />
+                    {b.chain} · {b.how}
+                  </span>
+                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
+                    <motion.span
+                      className="block h-full origin-left rounded-full"
+                      style={{ background: done ? "var(--accent)" : "var(--brand)" }}
+                      variants={{ hidden: { scaleX: 0 }, show: { scaleX: b.fill, transition: { duration: 0.9, delay: 0.15, ease: EASE } } }}
+                    />
+                  </span>
+                </span>
+                <span
+                  className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
+                  style={done ? { background: "var(--accent-soft)", color: "var(--accent)" } : { background: "var(--bg)", color: "var(--pending)" }}
+                >
+                  {b.state}
+                </span>
+              </motion.li>
+            );
+          })}
+        </motion.ol>
       </div>
     </section>
   );
@@ -1073,6 +1176,7 @@ export function Landing() {
 
         <Steps />
         <Chains chains={chains} />
+        <BuyTogether />
         <EveryMonth />
         <PayInYourMoney />
         <Build featured={stats?.featured ?? null} />

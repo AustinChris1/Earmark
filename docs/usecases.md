@@ -33,43 +33,49 @@ The smallest and most common one: a phone top-up split between siblings, with no
 
 A bill collection for the phone number. It works for a Nigerian line, and for numbers in 140+ countries. If the usual provider is down, Earmark tries a second one before giving up.
 
-## 5. A group trip
+Siblings who hold dollars on Base or Arbitrum rather than Celo can use **🛍 Airtime & gift cards** instead. They pick the network, and Earmark buys the top-up or data bundle through Bitrefill from there. Make it monthly and it's priced again each month.
+
+## 5. A gift card for someone
+
+A birthday, a thank-you, a send-off. Friends chip in for a Bolt, Spar or Filmhouse voucher in Lagos, or an Uber or Airbnb card in the US. Each pays from whichever of the five networks the drive is on. When it's full, Earmark buys the card and only the person who opened the drive sees the code, so they can pass it on privately.
+
+## 6. A group trip
 
 Six friends book flights. One person pays the airline and spends weeks collecting from everyone else.
 
 Lock the collection to the booker's wallet, split it evenly, and let the bot do the chasing. Everyone gets their own link, and the tally shows who's still out.
 
-## 6. A savings circle
+## 7. A savings circle
 
 In a rotating savings group (ajo, esusu, chama, tanda), one member gets everyone's contribution each month. The whole thing runs on trust in whoever holds the pot.
 
 Each month, open a collection locked to that month's recipient. The destination is fixed before anyone pays, and the record of who paid lives in the chat and on chain.
 
-## 7. Association dues
+## 8. Association dues
 
 A residents' association, an alumni group or a church collects a monthly service charge. The treasurer ends up matching bank transfers by hand.
 
 One monthly collection, one locked destination, and a tally that keeps itself. Instalments help people who can't pay all at once, and members can let their wallet pay their share each month automatically.
 
-## 8. A hospital bill
+## 9. A hospital bill
 
 The most painful version of the same problem, usually raised in a hurry between relatives who don't all know each other.
 
 Lock the collection to the hospital's wallet. People who've never met the organiser can see exactly where the money can go before they send any.
 
-## 9. A relative abroad who won't install anything
+## 10. A relative abroad who won't install anything
 
 Someone wants to help, but has no local bank account and no interest in a new app.
 
 They open the link, pay from the wallet they already have (on Celo, Base, Arbitrum, Polygon or Optimism) in whatever they hold, and that's it. No Telegram, no account, no app.
 
-## 10. An AI agent paying for someone
+## 11. An AI agent paying for someone
 
 A person's own AI agent pays their share, with no wallet screen at all.
 
 On Celo, every open collection can be paid by an agent in one command, and it counts in the group tally like any other payment. An agent with a Self Agent ID can open collections itself, and hear about every payment through a webhook.
 
-## 11. A club or a newsletter raising money in public
+## 12. A club or a newsletter raising money in public
 
 A community raising money for one thing wants the progress on its own website, not just in a chat.
 

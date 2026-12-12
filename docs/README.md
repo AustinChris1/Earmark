@@ -4,22 +4,22 @@
 
 Think of the family WhatsApp group raising school fees. Everyone sends money to one cousin, the cousin promises to pay the school, and then the cousin's rent is due. Nobody stole anything, but the money didn't arrive. Earmark takes the cousin out of the middle. The school's wallet is locked in before anyone pays, and every share goes straight there.
 
-## Two kinds of drive
+## Three kinds of drive
 
-A collection on Earmark is called a **drive**. There are two kinds.
+A collection on Earmark is called a **drive**. There are three kinds.
 
-| | A wallet drive | A bill drive |
-|---|---|---|
-| **Good for** | Rent, school fees, a vendor, anyone with a crypto wallet | Nigerian electricity, Nigerian airtime, a phone top-up in 140+ countries |
-| **Where the money goes** | The wallet the group locked | The provider, paid by Earmark |
-| **Who holds the money** | Nobody. Each share goes from your wallet to theirs in one step | Earmark, until the drive is full and the bill is paid |
-| **If something goes wrong** | The wallet can't change, so check it before you pay | Unused money comes back. If the bill can't be paid, everyone gets it all back |
+| | A wallet drive | A bill drive | A purchase drive |
+|---|---|---|---|
+| **Good for** | Rent, school fees, a vendor, anyone with a crypto wallet | Nigerian electricity, Nigerian airtime, a phone top-up in 140+ countries | Airtime, data or a gift card, bought from any of the five chains |
+| **Where the money goes** | The wallet the group locked | The provider, paid by Earmark through AbaPay | Bitrefill, paid by Earmark |
+| **Who holds the money** | Nobody. Each share goes from your wallet to theirs in one step | Earmark, until the drive is full and the bill is paid | Earmark, until the drive is full and it's bought |
+| **If something goes wrong** | The wallet can't change, so check it before you pay | Unused money comes back. If the bill can't be paid, everyone gets it all back | The same, on the drive's own chain. A gift card's code goes only to whoever opened the drive |
 
 ## On the chain you use
 
 A drive runs on one network: **Celo, Base, Arbitrum, Polygon or Optimism**. You pick when you open it, and everyone pays on that network. Each network has its own copy of Earmark's contract, checked and published so anyone can read it, with no owner and no way to take money out.
 
-Celo has everything: every coin, bills, and paying in your own currency. On the other four, a drive collects dollars and pays the locked wallet directly.
+Celo has everything: every coin, AbaPay bills, and paying in your own currency. On the other four, a drive collects dollars and pays the locked wallet directly, or buys airtime, data or a gift card through Bitrefill.
 
 ## Every month, on its own
 
@@ -53,7 +53,7 @@ To earmark money is to set it aside for one purpose. The word comes from farming
 
 ## Read next
 
-- [What people use it for](./usecases.md): eleven real situations, and when it's the wrong tool
+- [What people use it for](./usecases.md): twelve real situations, and when it's the wrong tool
 - [How it works](./how-it-works.md): what happens to your money, step by step
 - [Using it](./usage.md): the buttons, the website, and how to try it with a dollar
 - [Build on Earmark](./build.md): for developers and agents. The API, webhooks, badges and the MCP server

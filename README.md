@@ -4,7 +4,7 @@
 
 **A group chat collects money for one bill, and the money can only go to the wallet the group locked in.**
 
-Live on Celo and four more chains: Base, Arbitrum, Polygon and Optimism. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, an AI agent can open a drive or settle a share, and any app can hear about each payment the moment it lands.
+Live on Celo and four more chains: Base, Arbitrum, Polygon and Optimism. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. A group can also buy airtime, data or a gift card together from any of the five chains. Everyone chips in whatever currency they hold, an AI agent can open a drive or settle a share, and any app can hear about each payment the moment it lands.
 
 ![Earmark: money that carries its destination](docs/images/r-hero.jpg)
 
@@ -22,6 +22,8 @@ Earmark is a Telegram bot you add to that family group.
 If the school does not have a wallet, Earmark cannot pay it. It pays wallet addresses only, and it says so.
 
 **Bills Earmark pays itself.** For Nigerian electricity and airtime, and for phone top-ups in 140+ countries (Claro, Movistar and Personal in Argentina; Claro, TIM and Vivo in Brazil), there is no wallet to lock, so Earmark pays the provider. The group collects into Earmark's wallet, and when the drive is full the agent pays the bill through [AbaPay](https://agents.abapays.com) over x402 and posts the meter token or receipt in the chat. Unused headroom goes back to the people who paid, and if the bill cannot be paid, everyone gets their share back. This is the one kind of drive where Earmark holds the money, and only until the bill is paid.
+
+**Buy something together, from any chain.** A phone top-up or data bundle in 150+ countries, or a gift card for a shop (Bolt, Spar and Filmhouse in Nigeria; Uber, Target and Airbnb in the US; hundreds more). The group pays USDC into a drive on whichever chain it holds dollars on, and when the drive is full Earmark buys the item from [Bitrefill](https://www.bitrefill.com) with that money: paid directly on Base, Arbitrum and Polygon, bridged to Base through [Relay](https://relay.link) in about a second from Celo and Optimism. Unused money goes back on the same chain; a gift card's code goes only to whoever opened the drive. Bills that need an account number, like electricity, stay with AbaPay on Celo.
 
 **Pay in your own money.** A relative in Buenos Aires, São Paulo or Bogotá pays in Argentine pesos (wARS), reais (wBRL) or Colombian pesos (wCOP), someone in Lagos in naira (cNGN), someone holding rupiah in IDRX, anyone else in USD₮, USDC or USA₮. Earmark swaps it on [Textile FX](https://textilecredit.com) into the coin the drive collects, and returns whatever the swap did not use. No Argentine pesos on chain yet? The pay page links straight into [Ripio](https://ramp.ripio.com) to buy them.
 
@@ -49,7 +51,7 @@ The name: to earmark money is to set it aside for one purpose. The word comes fr
 ## Try it in two minutes
 
 1. Open [@Earmarked_bot](https://t.me/Earmarked_bot) in Telegram, or add it to a group, and send `/menu`. Everything is buttons; no commands to remember.
-2. Tap **➕ New drive**, pick the network and a coin, reply with the amount and the wallet it pays. Or tap **⚡ Pay a Nigerian Bill** (electricity or airtime: provider, number, amount), or **🌍 Airtime abroad** (country, network, number, top-up). Anything Earmark cannot pay itself goes to a drive locked to a trusted person's wallet, with a Ripio link for them to cash out.
+2. Tap **➕ New drive**, pick the network and a coin, reply with the amount and the wallet it pays. Or tap **⚡ Pay a bill** (electricity or airtime: provider, number, amount), or **🛍 Airtime & gift cards** (what, country, product, amount, chain). Anything Earmark cannot pay itself goes to a drive locked to a trusted person's wallet, with a Ripio link for them to cash out.
 3. Tap **➗ Split evenly**, then **Pay my share**. The pay page works in MetaMask, Rabby, Coinbase Wallet, Valora or MiniPay's built-in wallet, and on Celo offers pesos, reais, naira or dollars where the drive can swap them.
 4. Tap **Who has paid**. Open the explorer link on any payment: **To** is the locked wallet, never the Earmark contract.
 
@@ -72,7 +74,8 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 | Shares that pay themselves | Switched on 12 December 2026: a member of a monthly collection grants a capped key from their own Altana wallet. No member has run one on mainnet yet |
 | Webhooks and badges | A signed POST when a drive is paid, fills or closes, and a live SVG badge for any page. [Build on Earmark](docs/build.md) |
 | A backup for phone top-ups | When AbaPay cannot deliver, Earmark buys the same top-up from Bitrefill, bridging the price from Celo to Base through Relay. First live run, 12 December 2026: ₦500 MTN delivered in 28 seconds ([bridge](https://celoscan.io/tx/0x55929b83566757b710957acb4284f0ed74c61a429b92f817aa7b693b6f672a6c), [payment](https://basescan.org/tx/0xf7c406abe056deba33e393b7c6f6b82ffac5953b0be0cc69673a57c7adb5e2c3)) |
-| MCP server | [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm and the MCP registry, ten tools |
+| Buy together, any chain | Airtime, data and gift cards through Bitrefill from a drive on any of the five chains, shipped 12 December 2026: Telegram buttons, the website, the agent API and the MCP server. First live run, a wiring test with Earmark's own wallet: a drive on Celo bought ₦100 of MTN airtime, delivered 30 seconds after Bitrefill took the order ([drive](https://earmark.chat/d/4EPTgi), [bridge](https://celoscan.io/tx/0xb78a54e92b8d383ff029354b09cd9fb836af435f842ec4a665620fb22b8254d8), [payment](https://basescan.org/tx/0xc120eaff663666c721cba160648195abc978878a2ca8172c047faf41cd2d6342)) |
+| MCP server | [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm and the MCP registry, fourteen tools from version 0.4.0 |
 | FX | [Textile FX](https://textilecredit.com) RFQ swaps: USD₮ with cNGN, wARS, wBRL, wCOP, USDC and IDRX, and USA₮ into USD₮ |
 | x402 | Drive #7 paid by an agent with no wallet UI: [settlement](https://celoscan.io/tx/0x5dbe0d9832d96f3b5e943a2de9d9af7e8759555692b5b3ddec48acbe1accb518) by Celo's facilitator, then [forwarded into the drive](https://celoscan.io/tx/0x671113b150af4f151add4b972ab64bfd75244882b2cf147fa66e7e1f565d4379). Client: `pnpm -F @earmark/agent x402:pay <id> <amount>` |
 
@@ -178,11 +181,11 @@ Another agent or an app can use Earmark without a Telegram account or a browser.
 ![Agents and apps build on it: open a drive, hear every payment, show it anywhere](docs/images/r-build.jpg)
 
 - **Read and pay, no account.** `GET /api/drive/<code>` reads a drive. `GET /x402/drive/<code>?amt=2.50` answers `402` with the price, and the agent pays over x402 on Celo.
-- **Open drives, no gas.** A registered [Self agent](https://app.ai.self.xyz) signs `POST /api/agent/drives` (locked to a wallet, on any live chain) or `POST /api/agent/bill-drives` (a bill Earmark pays through AbaPay). Earmark checks the Self Agent ID on Celo, opens the drive and pays the gas. The limit is 5 drives per agent per day and 50 across all agents. The drive's page and pay link come back in the reply.
+- **Open drives, no gas.** A registered [Self agent](https://app.ai.self.xyz) signs `POST /api/agent/drives` (locked to a wallet, on any live chain) or `POST /api/agent/bill-drives` (a bill Earmark pays through AbaPay) or `POST /api/agent/shop-drives` (airtime or a gift card bought through Bitrefill, on any live chain). Earmark checks the Self Agent ID on Celo, opens the drive and pays the gas. The limit is 5 drives per agent per day and 50 across all agents. The drive's page and pay link come back in the reply.
 - **Webhooks.** `POST /api/agent/hooks` gets a signed POST for `drive.payment`, `drive.filled` and `drive.closed`, on one drive or every drive the agent opens, retried for about seven hours. The wallet that opened a drive adds one from the drive's page.
 - **A badge.** `https://earmark.chat/badge/<code>.svg` is a live picture of a drive's progress for any website or README.
 - **Described for machines.** [`/api/openapi.json`](https://earmark.chat/api/openapi.json) and [`/llms.txt`](https://earmark.chat/llms.txt).
-- **MCP server.** [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm ([source](mcp/README.md)) gives Claude, Cursor or any MCP client ten tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive`, `pay_drive`, `add_webhook`, `list_webhooks`, `test_webhook` and `remove_webhook`. Claude Code: `claude mcp add earmark -- npx -y earmark-chat-mcp`.
+- **MCP server.** [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm ([source](mcp/README.md)) gives Claude, Cursor or any MCP client fourteen tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive`, `shop_catalogue`, `quote_purchase`, `open_shop_drive`, `get_gift_code`, `pay_drive`, `add_webhook`, `list_webhooks`, `test_webhook` and `remove_webhook`. Claude Code: `claude mcp add earmark -- npx -y earmark-chat-mcp`.
 
 Code: [`agent/src/agentApi.ts`](agent/src/agentApi.ts), [`agent/src/webhooks.ts`](agent/src/webhooks.ts), [`agent/src/openapi.ts`](agent/src/openapi.ts), [`mcp/src/`](mcp/src/).
 

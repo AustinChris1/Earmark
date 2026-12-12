@@ -18,11 +18,12 @@ On Celo unless it says otherwise.
 - **Monthly collections.** A drive opens again on the same day each month, with the same coin, destination and shares, and a bill priced again. Only whoever set it up can pause or stop it.
 - **Shares that pay themselves.** A member's own Altana wallet pays their share each month, inside a cap the wallet enforces. Switched on; no member has used it on mainnet yet.
 - **A backup for phone top-ups.** When AbaPay can't deliver, Earmark buys the same top-up from Bitrefill, paid on Base a second after moving the price from Celo through Relay. Tested live: ₦500 of MTN airtime delivered in 28 seconds.
+- **Buy together, from any chain.** A drive on any of the five networks buys a phone top-up, a data bundle or a gift card through Bitrefill when it fills: paid directly on Base, Arbitrum and Polygon, bridged to Base through Relay from Celo and Optimism. Change and refunds go back on the drive's own network, and a gift card's code goes only to whoever opened the drive. From Telegram, the website, the agent API and the MCP server. Tested live from Celo: ₦100 of MTN airtime delivered 30 seconds after the order. Not yet run live: paying directly on Base, Arbitrum or Polygon, and gift cards.
 - **Webhooks and badges.** A signed message to an app when a drive is paid, fills or closes, retried for about seven hours. Every drive has a live badge for any website, and a 🖼 button in Telegram. See [Build on Earmark](build.md).
 
 **For agents**
 - An agent can pay a share over x402 with one command.
-- A registered Self agent can open drives and bill drives over HTTP without holding gas (5 a day each), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other AI tools (`npx -y earmark-chat-mcp`).
+- A registered Self agent can open drives, bill drives and purchase drives over HTTP without holding gas (5 a day each), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other AI tools (`npx -y earmark-chat-mcp`).
 - Earmark has its own on-chain identity: ERC-8004 agent 9806. It pays per call for its own language model and a backup node through buy.
 
 **From the hackathons (owner only):** a thrift round with a Self Agent ID check on its seat, the owner's daily airtime top-up (ended 7 December 2026), and sign-in through Agent Vault. See [How it works](how-it-works.md#the-owners-tools-from-the-hackathons).

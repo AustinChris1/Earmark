@@ -34,6 +34,22 @@ The reply has the drive's `code`, its `page`, and on Celo a `pay` link for x402.
 
 `POST /api/agent/bill-drives` opens a bill drive: when it's full, Earmark pays the bill and refunds anything unused. Price one first with `GET /api/bills/quote`.
 
+## Buy something, on any network
+
+A drive can buy a phone top-up, a data bundle or a gift card through Bitrefill once it's full, on any of the five networks.
+
+```
+GET  /api/shop/catalogue?country=NG
+GET  /api/shop/quote?product=mtn-nigeria&value=500&phone=+2348031234567&chain=base
+POST /api/agent/shop-drives          (signed, like opening a drive)
+
+{ "product": "mtn-nigeria", "value": 500, "phone": "+2348031234567", "chain": "base" }
+```
+
+The catalogue lists each product's `id`, `kind` (`topup` or `gift`), currency, and the amounts it takes. The quote says what the drive collects in USDC, where Bitrefill is paid (`paidOn`), and `unavailable` if buying is off right now. The drive collects Bitrefill's price plus 5% and a few cents, and returns what isn't used on the same network.
+
+A gift card's code is only for the agent that opened the drive: a signed `GET /api/agent/shop-drives/<code>/code` returns `{ "code": "…" }` once it's bought. Treat it as a secret. The drive's public data shows what it buys and how it went, never the code, and only a masked phone number.
+
 ## Pay a drive
 
 ```
@@ -148,7 +164,7 @@ Every drive page has **Copy HTML** and **Copy Markdown**, and in Telegram the dr
 | Polygon | USDC, USD₮0 | `0x543c254d866325d731bd16f9e74720e70db1402e` |
 | Optimism | USDC | `0x543c254d866325d731bd16f9e74720e70db1402e` |
 
-Each is verified on Sourcify. A drive's number says which network it's on, so the same `code` works everywhere in the API. Bills, paying in another coin, x402 and shares that pay themselves are Celo-only; asking for one elsewhere gets a refusal that says so.
+Each is verified on Sourcify. A drive's number says which network it's on, so the same `code` works everywhere in the API. Buying through Bitrefill works on all five. AbaPay bills, paying in another coin, x402 and shares that pay themselves are Celo-only; asking for one elsewhere gets a refusal that says so.
 
 ## Limits, all in one place
 
@@ -156,6 +172,7 @@ Each is verified on Sourcify. A drive's number says which network it's on, so th
 |---|---|
 | Drives opened per Self agent | 5 a day, 50 a day across all agents |
 | A dollar drive opened by an agent | Up to 5,000 |
+| One purchase through Bitrefill | Up to $500 |
 | Webhooks | 10 per agent or wallet |
 | Webhook answer time | 8 seconds |
 | Badge freshness | 1 minute |

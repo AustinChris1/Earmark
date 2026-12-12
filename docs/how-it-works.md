@@ -49,6 +49,25 @@ The first real one: ₦500 of MTN airtime, delivered in 28 seconds ([bridge](htt
 - **Nigerian airtime:** MTN, Airtel, Glo, 9mobile
 - **Airtime for a phone in 140+ countries:** Claro, Movistar and Personal in Argentina, Claro, TIM and Vivo in Brazil, and many more. Abroad, only fixed-price top-ups are offered, so the price always comes from the plan, never from a number someone typed.
 
+## Buying something together, from any chain
+
+Some things a group wants have no wallet and aren't bills: a data bundle for a cousin in Accra, a Bolt voucher for a parent, an Uber card for a friend's birthday. Since 12 December 2026 a drive can buy them.
+
+1. **Pick it.** A phone top-up or data bundle in 150+ countries, or a gift card for a shop: Bolt, Spar, Filmhouse and dozens more in Nigeria, Uber, Target, Airbnb and hundreds more in the US. The list is Bitrefill's, live, country by country.
+2. **Pick the chain.** Whichever of the five the group holds USDC on. The drive collects Bitrefill's price plus 5%, in case the dollar rate moves (plus 15 cents for the bridge, from Celo or Optimism).
+3. **Everyone chips in.** Shares go to Earmark's wallet on that chain, the drive's locked destination.
+4. **Earmark buys it.** When the drive is full, Earmark orders it from Bitrefill and pays with that pool, and nothing else. On Base, Arbitrum and Polygon it pays in USDC right there. From Celo or Optimism it first moves the exact price to Base through Relay, which takes about a second.
+5. **It arrives.** A top-up lands on the phone and the group hears about it. A gift card's code goes only to whoever opened the drive: a private pop-up in Telegram, a signed request on the website, or a signed API call for an agent. The group never sees it.
+6. **The change.** Whatever wasn't spent goes back to the people who paid, on the same chain.
+
+> **If it can't be bought, everyone gets their share back.** Before money leaves the pool, a refusal (sold out, price jumped past what was collected) pays everyone back at once. After it leaves, nobody is refunded until Bitrefill's refund is back in the pool, so one drive is never paid back with another drive's money.
+
+What it doesn't buy: bills that need an account or meter number, like electricity or TV. Bitrefill's API doesn't say where that number goes, so those stay with AbaPay, on Celo.
+
+The first real one, a wiring test paid from Earmark's own wallet: a drive on Celo collected 0.23 USDC, Earmark bridged 0.10 to Base and paid Bitrefill 0.08 for ₦100 of MTN airtime, delivered 30 seconds after the order ([drive](https://earmark.chat/d/4EPTgi), [bridge](https://celoscan.io/tx/0xb78a54e92b8d383ff029354b09cd9fb836af435f842ec4a665620fb22b8254d8), [payment on Base](https://basescan.org/tx/0xc120eaff663666c721cba160648195abc978878a2ca8172c047faf41cd2d6342)). Paying directly on Base, Arbitrum or Polygon, and gift cards, haven't had a live run yet.
+
+A drive that buys something can repeat every month too. It's priced again at Bitrefill each time, so a monthly data bundle for mum costs what it costs that month.
+
 ## Paying in another currency
 
 Say the drive collects USD₮ and you hold Argentine pesos.
@@ -76,7 +95,7 @@ Where there's no direct route, Earmark goes through USD₮: pesos into a naira d
 
 A drive lives on one network: Celo, Base, Arbitrum, Polygon or Optimism. Each has its own copy of the contract, and everyone pays on the drive's network, so it's still one step from payer to destination.
 
-Celo carries every coin, bills, swaps and agent payments. On the other four, a drive collects dollars (USDC everywhere, plus USD₮ on Arbitrum and Polygon) and pays the locked wallet. Ask for a Celo-only feature on another network and Earmark says so in plain words.
+Celo carries every coin, AbaPay bills, swaps and agent payments. On the other four, a drive collects dollars (USDC everywhere, plus USD₮ on Arbitrum and Polygon) and pays the locked wallet, or buys airtime, data or a gift card through Bitrefill. Ask for a Celo-only feature on another network and Earmark says so in plain words.
 
 ## Every month, and shares that pay themselves
 

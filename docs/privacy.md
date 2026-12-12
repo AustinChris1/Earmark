@@ -24,6 +24,7 @@ Stored in Earmark's database (Turso), to run the bot:
 | Which chat a drive belongs to, the shares and any instalment plan | To keep the tally and send reminders |
 | Your wallet address, if you link it with `/verify` | To check your Self badge |
 | For a bill drive: the provider, the meter or phone number, the amount, and the token or receipt | To pay the bill and give the token to the group that paid for it |
+| For a purchase drive: the product, the amount, the phone number for a top-up, and a gift card's code | To buy it, and to show the code again to whoever opened the drive. The code is never posted to the group or shown on the drive page |
 | For a swap or an agent payment: the paying wallet and the transaction | To send change or a refund to the right person |
 | For a webhook: the URL, the events, a secret, and recent deliveries with your server's answer | To send events and show whether they arrive. The drive page shows only the URL's host |
 | For a share that pays itself: the Altana wallet, the monthly cap and one session key, encrypted | To pay the share each month. The key is wiped when the order stops |
@@ -36,8 +37,8 @@ Leaving a group removes you from that group's list. Payment records stay, becaus
 |---|---|---|
 | Telegram | Your messages to the bot and its replies | Whenever you use the bot |
 | AbaPay (and VTpass behind it) | The meter or phone number and the amount | When a bill drive pays |
-| Bitrefill | The phone number and the amount | Only when AbaPay can't deliver a phone top-up and the backup steps in |
-| Relay | Only Earmark's own wallet and the amount it bridges | Only for the Bitrefill backup |
+| Bitrefill | The product, the amount, and for a top-up the phone number | When a drive buys airtime, data or a gift card, and when AbaPay can't deliver a phone top-up and the backup steps in |
+| Relay | Only Earmark's own wallet and the amount it bridges | When a Bitrefill purchase is paid from Celo or Optimism, and for the backup |
 | Textile FX | Only Earmark's own wallet; it trades as the taker | When a share is swapped |
 | Ripio | Your wallet address and amount, in a link you choose to open | Only if you tap a Ripio link. Ripio runs its own identity checks |
 | Self | Nothing from Earmark. Your document is read on your own phone | Only if you verify |
