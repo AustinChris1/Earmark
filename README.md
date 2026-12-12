@@ -114,7 +114,7 @@ A payer holds one coin and the drive needs another. Earmark takes a firm RFQ quo
 
 ### Verified Agent Payments (Self Agent ID)
 
-An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET /x402/round`, gives an agent with no Self Agent ID a `401` and no price. On a drive, a payment may be signed: Earmark checks each signed request with Self's SDK verifier on Celo mainnet (the signature, and that the signing key is a registered agent), records the payment as that agent's, and refuses a signature that does not verify. Unsigned payments into drives still go through.
+An agent's Self Agent ID changes what Earmark does for it. The round seat, `GET /x402/round`, gives an agent with no Self Agent ID a `401` and no price. On a drive, a payment may be signed: Earmark checks each signed request with Self's SDK verifier on Celo mainnet (the signature, and that the signing key is a registered agent), records the payment as that agent's, and refuses a signature that does not verify. The wallet that pays must be the agent's own, so one agent's ID cannot vouch for another wallet. Unsigned payments into drives still go through.
 
 - Self agent 232 (`0x0607eCDB3467757F2Fe79bb9b9aCc74b9B53a527`) paid the seat in [0x84adeac0…](https://celoscan.io/tx/0x84adeac0c3cb2cfcb277c9dc3b54f6c3f72b1d8814b5f3cf21280b4552e5bb3f), and pays the bill drives below. Every verified payment: <https://earmark.chat/api/self-payments>.
 - **Check it:**
@@ -197,6 +197,8 @@ Set `EARMARK_API=https://earmark.chat` to work on the UI against the live API in
 `Earmark.sol` is deliberately small. `createDrive` records `(token, destination, collector, target, deadline, label)`. `contribute` pulls from the payer and calls `safeTransferFrom(payer -> destination)` in one call, so there is no custody, no withdrawal function, and no admin key that can redirect funds. The only privileged action is `close`, which stops further contributions and cannot move money.
 
 That is the whole trust story: the destination is fixed before the first naira arrives, and it is visible on chain to everyone in the group.
+
+One assumption: `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. The next version of the contract will check what actually arrived and refuse a payment that came up short. Found by an outside audit, rated informational.
 
 ### Repo layout
 
