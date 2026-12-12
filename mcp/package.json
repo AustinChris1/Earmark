@@ -1,20 +1,41 @@
 {
-  "name": "@earmark/mcp",
+  "name": "earmark-chat-mcp",
   "version": "0.1.0",
-  "description": "MCP server for Earmark: read, open and pay group payment drives on Celo whose destination is locked on chain.",
+  "description": "MCP server for Earmark (earmark.chat): read, open and pay group payment drives on Celo whose destination is locked on chain.",
+  "mcpName": "io.github.AustinChris1/earmark",
   "type": "module",
   "bin": {
-    "earmark-mcp": "dist/index.js"
+    "earmark-chat-mcp": "dist/index.js"
   },
   "files": [
     "dist",
     "README.md"
   ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "celo",
+    "x402",
+    "payments",
+    "agents",
+    "stablecoin",
+    "group-payments"
+  ],
+  "homepage": "https://earmark.chat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AustinChris1/Earmark.git",
+    "directory": "mcp"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc -p .",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "prepublishOnly": "tsc -p ."
   },
   "license": "MIT",
   "dependencies": {

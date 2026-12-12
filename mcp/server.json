@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AustinChris1/earmark",
+  "title": "Earmark",
+  "description": "Group payments on Celo locked to one destination: read, open and pay drives, quote and open bill drives.",
+  "repository": { "url": "https://github.com/AustinChris1/Earmark", "source": "github", "subfolder": "mcp" },
+  "websiteUrl": "https://earmark.chat",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "earmark-chat-mcp",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "SELF_AGENT_KEY", "description": "Private key of an agent registered with Self Agent ID. Needed only to open drives.", "isRequired": false, "isSecret": true },
+        { "name": "X402_PAYER_KEY", "description": "Celo wallet key holding the drive's coin. Needed only to pay drives; it spends real money.", "isRequired": false, "isSecret": true },
+        { "name": "EARMARK_URL", "description": "Defaults to https://earmark.chat", "isRequired": false, "isSecret": false }
+      ]
+    }
+  ]
+}
