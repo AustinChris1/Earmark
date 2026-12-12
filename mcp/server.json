@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.AustinChris1/earmark",
   "title": "Earmark",
-  "description": "Group payments on Celo locked to one destination: read, open and pay drives, quote and open bill drives.",
+  "description": "Group payments on Celo locked to one destination: read, open and pay drives, and open bill drives.",
   "repository": { "url": "https://github.com/AustinChris1/Earmark", "source": "github", "subfolder": "mcp" },
   "websiteUrl": "https://earmark.chat",
   "version": "0.1.0",
