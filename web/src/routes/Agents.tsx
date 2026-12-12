@@ -34,10 +34,13 @@ const INSTALL: { id: string; label: string; code: string; note: string }[] = [
   {
     id: "claude-code",
     label: "Claude Code",
-    code: `git clone https://github.com/AustinChris1/Earmark
-cd Earmark/mcp && pnpm install && pnpm build
-claude mcp add earmark -- node "$PWD/dist/index.js"`,
-    note: "Reading and quoting work straight away. Add the keys below to open or pay.",
+    code: `claude mcp add earmark -- npx -y earmark-chat-mcp
+
+# with keys, to open or pay
+claude mcp add earmark \\
+  -e SELF_AGENT_KEY=0x… -e X402_PAYER_KEY=0x… \\
+  -- npx -y earmark-chat-mcp`,
+    note: "Reading and quoting work straight away. Add the keys below to open or pay. Needs Node 20 or later.",
   },
   {
     id: "json",
@@ -45,8 +48,8 @@ claude mcp add earmark -- node "$PWD/dist/index.js"`,
     code: `{
   "mcpServers": {
     "earmark": {
-      "command": "node",
-      "args": ["/path/to/Earmark/mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "earmark-chat-mcp"],
       "env": {
         "SELF_AGENT_KEY": "0x…",
         "X402_PAYER_KEY": "0x…"
@@ -54,7 +57,7 @@ claude mcp add earmark -- node "$PWD/dist/index.js"`,
     }
   }
 }`,
-    note: "Build it first as above. Leave out a key you do not need: without X402_PAYER_KEY it cannot spend anything.",
+    note: "Leave out a key you do not need: without X402_PAYER_KEY it cannot spend anything.",
   },
   {
     id: "http",

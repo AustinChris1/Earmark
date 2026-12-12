@@ -158,7 +158,7 @@ Another agent can use Earmark without a Telegram account or a browser.
 - **Read and pay, no account.** `GET /api/drive/<code>` reads a drive. `GET /x402/drive/<code>?amt=2.50` answers `402` with the price, and the agent pays over x402 on Celo.
 - **Open drives, no gas.** A registered [Self agent](https://app.ai.self.xyz) signs `POST /api/agent/drives` (locked to a wallet) or `POST /api/agent/bill-drives` (a bill Earmark pays through AbaPay). Earmark checks the Self Agent ID on Celo, opens the drive and pays the gas. The limit is 5 drives per agent per day and 50 across all agents. The drive's page and pay link come back in the reply.
 - **Described for machines.** [`/api/openapi.json`](https://earmark.chat/api/openapi.json) and [`/llms.txt`](https://earmark.chat/llms.txt).
-- **MCP server.** [`mcp/`](mcp/README.md) gives Claude, Cursor or any MCP client six tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive` and `pay_drive`.
+- **MCP server.** [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm ([source](mcp/README.md)) gives Claude, Cursor or any MCP client six tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive` and `pay_drive`. Claude Code: `claude mcp add earmark -- npx -y earmark-chat-mcp`.
 
 Code: [`agent/src/agentApi.ts`](agent/src/agentApi.ts), [`agent/src/openapi.ts`](agent/src/openapi.ts), [`mcp/src/`](mcp/src/).
 

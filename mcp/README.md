@@ -23,29 +23,32 @@ Reading and quoting work with no keys.
 
 ## Run it
 
+Claude Code:
+
 ```bash
-git clone https://github.com/AustinChris1/Earmark && cd Earmark/mcp
-pnpm install && pnpm build
+claude mcp add earmark -- npx -y earmark-chat-mcp
 ```
 
-Claude Desktop (`claude_desktop_config.json`) or any client that takes a command:
+Claude Desktop (`claude_desktop_config.json`), Cursor, or any client that takes a command:
 
 ```json
 {
   "mcpServers": {
     "earmark": {
-      "command": "node",
-      "args": ["/path/to/Earmark/mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "earmark-chat-mcp"],
       "env": { "SELF_AGENT_KEY": "0x…", "X402_PAYER_KEY": "0x…" }
     }
   }
 }
 ```
 
-Claude Code: `claude mcp add earmark -- node /path/to/Earmark/mcp/dist/index.js`
+Leave out a key you don't need. Without `X402_PAYER_KEY` the server cannot spend anything. Needs Node 20 or later.
 
-Leave out a key you don't need. Without `X402_PAYER_KEY` the server cannot spend anything.
+From source: `git clone https://github.com/AustinChris1/Earmark && cd Earmark/mcp && pnpm install && pnpm build`, then point your client at `node dist/index.js`.
 
 ## The HTTP API underneath
 
 The same routes are open to any agent: [`/api/openapi.json`](https://earmark.chat/api/openapi.json) and [`/llms.txt`](https://earmark.chat/llms.txt).
+
+<!-- mcp-name: io.github.AustinChris1/earmark -->

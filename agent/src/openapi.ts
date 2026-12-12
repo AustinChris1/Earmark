@@ -122,7 +122,7 @@ export function llmsTxt(base: string) {
 Agents can read any drive and pay into it over x402 with no account. A registered Self agent can open drives without holding gas.
 
 - OpenAPI: ${base}/api/openapi.json
-- MCP server: https://github.com/AustinChris1/Earmark/tree/main/mcp (tools: get_drive, bill_options, quote_bill, open_drive, open_bill_drive, pay_drive)
+- MCP server: \`npx -y earmark-chat-mcp\` (npm: https://www.npmjs.com/package/earmark-chat-mcp, source: https://github.com/AustinChris1/Earmark/tree/main/mcp; tools: get_drive, bill_options, quote_bill, open_drive, open_bill_drive, pay_drive)
 - Read a drive: GET ${base}/api/drive/<code>
 - Pay a drive: GET ${base}/x402/drive/<code>?amt=<amount>&name=<name> (x402 exact scheme on Celo, eip155:42220)
 - Open a drive (Self agents): POST ${base}/api/agent/drives {coin, destination, amount, label}
