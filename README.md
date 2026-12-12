@@ -212,7 +212,7 @@ That is the whole trust story: the destination is fixed before the first naira a
 
 One assumption: the Celo contract's `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. Found by an outside audit, rated informational. `Earmark.sol` now checks what actually arrived and refuses a payment that came up short; every new deployment carries that check, while the Celo contract (deployed from commit `1543987`) stays as it is, since nobody can change it.
 
-**More than one chain.** Earmark is live on Celo, Base and Arbitrum (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on both, verified on Sourcify); Polygon is written in and waits for its deploy. Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
+**More than one chain.** Earmark is live on Celo, Base, Arbitrum and Polygon (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on all three new chains, verified on Sourcify). Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
 
 ### Repo layout
 

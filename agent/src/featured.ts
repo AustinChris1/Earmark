@@ -4,7 +4,8 @@ export function isThrowawayDrive(d: { label: string; destination: string; closed
   if (d.destination.toLowerCase() === DEAD) return true;
   const label = d.label.trim();
   if (label.length < 8) return true;
-  return /throwaway|wiring test|^os$|^test$|^tmp$/i.test(label);
+  // "Agent test: OneSeat" was our own $1 test for another builder's agent: never the drive we show off.
+  return /throwaway|wiring test|\btest\b|^os$|^tmp$/i.test(label);
 }
 
 /** Wiring tests only: the dashboard hides these but keeps short real labels like "Refund". */

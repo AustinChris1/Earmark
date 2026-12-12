@@ -39,9 +39,9 @@ Earmark can run on several EVM chains at once: Celo, Base, Arbitrum and Polygon 
 | Celo | [`0x93316de3…04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae) | [Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae), commit `1543987` |
 | Base | [`0x543c254d…db1402e`](https://basescan.org/address/0x543c254d866325d731bd16f9e74720e70db1402e) | [Sourcify, exact match](https://repo.sourcify.dev/8453/0x543c254d866325d731bd16f9e74720e70db1402e) |
 | Arbitrum | [`0x543c254d…db1402e`](https://arbiscan.io/address/0x543c254d866325d731bd16f9e74720e70db1402e) | [Sourcify, exact match](https://repo.sourcify.dev/42161/0x543c254d866325d731bd16f9e74720e70db1402e) |
-| Polygon | not deployed yet | |
+| Polygon | [`0x543c254d…db1402e`](https://polygonscan.com/address/0x543c254d866325d731bd16f9e74720e70db1402e) | [Sourcify, exact match](https://repo.sourcify.dev/137/0x543c254d866325d731bd16f9e74720e70db1402e) |
 
-Base and Arbitrum share an address because the agent's key deployed both as its first transaction there.
+Base, Arbitrum and Polygon share an address because the agent's key deployed Earmark as its first transaction on each.
 
 - **One number per drive, everywhere.** Each contract numbers its own drives 1, 2, 3. Earmark gives every chain a block of 2²⁸ numbers: Celo has the first, so its drive 15 is still drive 15, and Base's drive 15 is 268,435,471. Every table, link and code keeps using one number, and a drive code (32 bits) says which chain it is on with no new format. `agent/src/chains.ts` holds the list and the arithmetic; the website has the same in `web/src/lib/api.ts`.
 - **A watcher per chain**, each with its own last-seen block (`last_block` for Celo, as before, `last_block:base` and so on), so a slow endpoint on one chain never holds up another.

@@ -134,6 +134,6 @@ Agents can read any drive and pay into it over x402 with no account. A registere
 - Open a bill drive (Self agents): POST ${base}/api/agent/bill-drives {coin, provider, number, naira} or {coin, country, operator, plan, number}
 - Chains: a drive lives on one chain, named in its API response. Bills, swaps from other coins and x402 payment are on Celo; a drive on another chain is paid from a wallet on its page.
 - Limits: ${LIMITS.perAgentPerDay} drives per agent per day
-- Contracts: Earmark.sol on Celo mainnet (0x93316de31b4f891c56cf3b65a3f96aa6b04192ae), Base and Arbitrum (0x543c254d866325d731bd16f9e74720e70db1402e), all verified on Sourcify
+- Contracts: Earmark.sol on Celo mainnet (0x93316de31b4f891c56cf3b65a3f96aa6b04192ae), Base, Arbitrum and Polygon (0x543c254d866325d731bd16f9e74720e70db1402e), all verified on Sourcify
 `;
 }

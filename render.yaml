@@ -38,7 +38,7 @@ services:
       - key: EARMARK_ADDRESS
         value: "0x93316de31b4f891c56cf3b65a3f96aa6b04192ae"
       # Other chains go live when their address is set. Base and Arbitrum were deployed on 12 Dec 2026
-      # from the agent's key (same address on both), verified on Sourcify. Polygon is not deployed yet.
+      # from the agent's key, Polygon the same day; one address on all three, verified on Sourcify.
       - key: EARMARK_ADDRESS_BASE
         value: "0x543c254d866325d731bd16f9e74720e70db1402e"
       - key: START_BLOCK_BASE
@@ -47,6 +47,10 @@ services:
         value: "0x543c254d866325d731bd16f9e74720e70db1402e"
       - key: START_BLOCK_ARBITRUM
         value: "532638302"
+      - key: EARMARK_ADDRESS_POLYGON
+        value: "0x543c254d866325d731bd16f9e74720e70db1402e"
+      - key: START_BLOCK_POLYGON
+        value: "98910014"
       - key: ERC8004_AGENT_ID
         value: "9806"
       # Set these in the Render dashboard; never commit them.

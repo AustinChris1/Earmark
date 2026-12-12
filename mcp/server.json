@@ -5,12 +5,12 @@
   "description": "Group payments on Celo locked to one destination: read, open and pay drives, and open bill drives.",
   "repository": { "url": "https://github.com/AustinChris1/Earmark", "source": "github", "subfolder": "mcp" },
   "websiteUrl": "https://earmark.chat",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "earmark-chat-mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "SELF_AGENT_KEY", "description": "Private key of an agent registered with Self Agent ID. Needed only to open drives.", "isRequired": false, "isSecret": true },
