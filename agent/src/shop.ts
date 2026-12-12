@@ -288,7 +288,8 @@ export function maybeSettlePurchase(driveId: number) {
     const row = await getPurchase(driveId);
     if (!row || row.status !== "collecting") return;
     const d = await readDrive(BigInt(driveId));
-    if (d.target === 0n || d.raised < d.target || d.closed) return;
+    // A drive closes itself the moment it fills, so a closed drive that reached its target is exactly the one to buy.
+    if (d.target === 0n || d.raised < d.target) return;
     const { def, usdc } = poolOf(driveId);
     const why = await shopUnavailable(def.key);
     if (why) {
