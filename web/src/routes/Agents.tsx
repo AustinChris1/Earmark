@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, Check, Copy, Lock, RotateCw, ShieldCheck, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Shell } from "../components/Shell";
-import { getStats, type Stats } from "../lib/api";
+import { getStats, publicOrigin, type Stats } from "../lib/api";
 import { driveCode } from "../lib/driveCode";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -355,7 +355,7 @@ function Webhooks() {
 
 function Badge({ featured }: { featured: Stats["featured"] }) {
   const code = featured ? driveCode(featured.id) : "4UJgqE";
-  const origin = typeof window === "undefined" ? "https://earmark.chat" : window.location.origin;
+  const origin = publicOrigin();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const src = `${origin}/badge/${code}.svg${theme === "light" ? "?theme=light" : ""}`;
   const html = `<a href="${origin}/d/${code}">\n  <img src="${src}" width="360" height="76" alt="Pay on Earmark">\n</a>`;
@@ -387,7 +387,7 @@ function Badge({ featured }: { featured: Stats["featured"] }) {
         </div>
         <div className="grid min-w-0 gap-4">
           <a href={`/d/${code}`} className="block w-fit max-w-full rounded-[14px]">
-            <img key={src} src={src} alt={`${featured?.label ?? "A drive"}: progress on Earmark`} width={360} height={76} className="h-auto max-w-full" />
+            <img key={src} src={`/badge/${code}.svg${theme === "light" ? "?theme=light" : ""}`} alt={`${featured?.label ?? "A drive"}: progress on Earmark`} width={360} height={76} className="h-auto max-w-full" />
           </a>
           <Panel title="HTML" code={html} />
           <Panel title="Markdown" code={md} />

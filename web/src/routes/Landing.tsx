@@ -36,7 +36,7 @@ import { Shell } from "../components/Shell";
 import { FlowDiagram } from "../components/FlowDiagram";
 import { Counter } from "../components/Counter";
 import { ChainMark, ChainStack } from "../components/ChainMark";
-import { getConfig, getStats, type ChainInfo, type Stats } from "../lib/api";
+import { getConfig, getStats, publicOrigin, type ChainInfo, type Stats } from "../lib/api";
 import { driveCode } from "../lib/driveCode";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -755,12 +755,13 @@ function BuildCard({ icon: Icon, title, line, children, index }: { icon: LucideI
 }
 
 const CODE_BOX = "overflow-x-auto rounded-xl p-4 font-mono text-[12.5px] leading-relaxed";
-const CODE_STYLE = { background: "#141410", color: "#e9e9df" };
+// A shade darker than a raised card in either theme, with a hairline, so code never melts into the card.
+const CODE_STYLE = { background: "#0b0b09", color: "#e9e9df", boxShadow: "inset 0 0 0 1px rgb(255 255 255 / 0.07)" };
 
 /** For agents and apps: open drives, hear every payment, show progress anywhere. Sticky heading, cards scroll past. */
 function Build({ featured }: { featured: Stats["featured"] }) {
   const code = featured ? driveCode(featured.id) : null;
-  const origin = typeof window === "undefined" ? "https://earmark.chat" : window.location.origin;
+  const origin = publicOrigin();
   return (
     <section className="py-24" style={{ background: "var(--bg-sunken)" }}>
       <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">

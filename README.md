@@ -4,7 +4,7 @@
 
 **A group chat collects money for one bill, and the money can only go to the wallet the group locked in.**
 
-Live on Celo mainnet, with drives on Base, Arbitrum and Polygon too. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, and an AI agent can settle a share over x402.
+Live on Celo, Base, Arbitrum and Polygon. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, an AI agent can open a drive or settle a share, and any app can hear about each payment the moment it lands.
 
 ![Earmark: money that carries its destination](docs/images/r-hero.jpg)
 
@@ -25,6 +25,14 @@ If the school does not have a wallet, Earmark cannot pay it. It pays wallet addr
 
 **Pay in your own money.** A relative in Buenos Aires, São Paulo or Bogotá pays in Argentine pesos (wARS), reais (wBRL) or Colombian pesos (wCOP), someone in Lagos in naira (cNGN), someone holding rupiah in IDRX, anyone else in USD₮, USDC or USA₮. Earmark swaps it on [Textile FX](https://textilecredit.com) into the coin the drive collects, and returns whatever the swap did not use. No Argentine pesos on chain yet? The pay page links straight into [Ripio](https://ramp.ripio.com) to buy them.
 
+**On the chain you use.** A drive runs on Celo, Base, Arbitrum or Polygon, picked when it opens. Each chain has its own copy of the contract, verified on Sourcify. Celo carries every coin, bills and swaps; elsewhere a drive collects dollars and pays the locked wallet directly.
+
+**Every month, on its own.** Rent or a service charge opens again on the same day each month with the same destination and shares, and a member can let their own wallet pay their share up to a cap the wallet enforces.
+
+**For apps and agents.** An agent with a Self Agent ID opens drives over an API or an MCP server. A webhook sends a signed POST when a drive is paid, fills or closes, and a live badge puts any drive's progress on a website. See [Build on Earmark](docs/build.md).
+
+![Same lock, on the chain you use: Celo, Base, Arbitrum and Polygon](docs/images/r-chains.jpg)
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/bill-paid.jpg" alt="A bill drive paid: MTN airtime, delivered by Earmark through AbaPay"></td>
@@ -41,9 +49,9 @@ The name: to earmark money is to set it aside for one purpose. The word comes fr
 ## Try it in two minutes
 
 1. Open [@Earmarked_bot](https://t.me/Earmarked_bot) in Telegram, or add it to a group, and send `/menu`. Everything is buttons; no commands to remember.
-2. Tap **➕ New drive**, pick a coin, reply with the amount and the wallet it pays. Or tap **⚡ Pay a Nigerian Bill** (electricity or airtime: provider, number, amount), or **🌍 Airtime abroad** (country, network, number, top-up). Anything Earmark cannot pay itself goes to a drive locked to a trusted person's wallet, with a Ripio link for them to cash out.
-3. Tap **➗ Split evenly**, then **Pay my share**. The pay page works in MetaMask, Rabby, Valora or MiniPay's built-in wallet, and offers pesos, reais, naira or dollars where the drive can swap them.
-4. Tap **Who has paid**. Open the Celoscan link on any payment: **To** is the locked wallet, never the Earmark contract.
+2. Tap **➕ New drive**, pick the network and a coin, reply with the amount and the wallet it pays. Or tap **⚡ Pay a Nigerian Bill** (electricity or airtime: provider, number, amount), or **🌍 Airtime abroad** (country, network, number, top-up). Anything Earmark cannot pay itself goes to a drive locked to a trusted person's wallet, with a Ripio link for them to cash out.
+3. Tap **➗ Split evenly**, then **Pay my share**. The pay page works in MetaMask, Rabby, Coinbase Wallet, Valora or MiniPay's built-in wallet, and on Celo offers pesos, reais, naira or dollars where the drive can swap them.
+4. Tap **Who has paid**. Open the explorer link on any payment: **To** is the locked wallet, never the Earmark contract.
 
 No Telegram? All of it, bill drives included, works from the browser at <https://earmark.chat/app> with your own wallet. Typed shortcuts still work in the bot (`/new 2 USDT 0xYourWallet September rent`, `/bill mtn 08031234567 500`).
 
@@ -53,29 +61,38 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 |---|---|
 | Agents at Work | [Best Stablecoin Adoption](https://x.com/celo/status/2103473354309337550), September 2026 |
 | Open Rails | [1st place, USA₮ with x402](https://x.com/celo/status/2121241718356140237), $750, November 2026 |
-| Contract | [`0x93316de31b4f891c56cf3b65a3f96aa6b04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae) on Celo mainnet |
-| Source | [Verified on Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae), exact match of the deployed bytecode |
+| Contract, Celo | [`0x93316de31b4f891c56cf3b65a3f96aa6b04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae), [verified on Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae) |
+| Contracts, Base, Arbitrum, Polygon | [`0x543c254d866325d731bd16f9e74720e70db1402e`](https://basescan.org/address/0x543c254d866325d731bd16f9e74720e70db1402e) on all three, deployed 12 December 2026, exact match on Sourcify for [Base](https://repo.sourcify.dev/8453/0x543c254d866325d731bd16f9e74720e70db1402e), [Arbitrum](https://repo.sourcify.dev/42161/0x543c254d866325d731bd16f9e74720e70db1402e) and [Polygon](https://repo.sourcify.dev/137/0x543c254d866325d731bd16f9e74720e70db1402e) |
 | Agent identity | [ERC-8004 agent 9806](https://8004scan.io/agents/celo/9806) |
 | Bot | [@Earmarked_bot](https://t.me/Earmarked_bot) |
 | Site | <https://earmark.chat>, docs at [/docs](https://earmark.chat/docs), live drive at [/live](https://earmark.chat/live). The original address, earmark-agent.onrender.com, still works |
-| Tokens | 26 Celo stablecoins, every address checked on chain before listing; see [usage](docs/usage.md) |
+| Tokens | 26 stablecoins on Celo; USDC on Base; USDC and USD₮0 on Arbitrum and Polygon. Every address checked on chain before listing; see [usage](docs/usage.md) |
 | Bill payments | Nigerian electricity and airtime, and airtime in 140+ countries, through [AbaPay](https://agents.abapays.com) over x402, settled in USA₮ or USD₮ |
 | Monthly collections | Rent, a service charge or the electricity opens again on the same day every month: same coin, same locked destination, same shares, a bill priced again each month. From the 🔁 button in Telegram or by signing on the drive page. Earmark opens each month's drive; the group pays it |
+| Shares that pay themselves | Switched on 12 December 2026: a member of a monthly collection grants a capped key from their own Altana wallet. No member has run one on mainnet yet |
+| Webhooks and badges | A signed POST when a drive is paid, fills or closes, and a live SVG badge for any page. [Build on Earmark](docs/build.md) |
+| MCP server | [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm and the MCP registry, ten tools |
 | FX | [Textile FX](https://textilecredit.com) RFQ swaps: USD₮ with cNGN, wARS, wBRL, wCOP, USDC and IDRX, and USA₮ into USD₮ |
 | x402 | Drive #7 paid by an agent with no wallet UI: [settlement](https://celoscan.io/tx/0x5dbe0d9832d96f3b5e943a2de9d9af7e8759555692b5b3ddec48acbe1accb518) by Celo's facilitator, then [forwarded into the drive](https://celoscan.io/tx/0x671113b150af4f151add4b972ab64bfd75244882b2cf147fa66e7e1f565d4379). Client: `pnpm -F @earmark/agent x402:pay <id> <amount>` |
 
 ## How it works
 
-1. Someone in the family or house group runs `/new 100 USDT 0xSchoolWallet Term 1 fees for Chioma`, or just describes it in a sentence. The agent creates a drive on Celo with the destination **locked at creation**.
+1. Someone in the family or house group runs `/new 100 USDT 0xSchoolWallet Term 1 fees for Chioma`, or just describes it in a sentence. The agent creates a drive, on Celo unless they pick another network, with the destination **locked at creation**.
 2. `/split @ada 40 @emeka 30 @chidi 30` sets each person's share, or `/split all` divides it evenly between everyone the bot has heard from in the group.
-3. Each person runs `/pay` and gets a personal link that works in any Celo wallet with a browser (MetaMask, Rabby, Valora, MiniPay's injected wallet). In a wallet with fee abstraction the gas comes out of the stablecoin; elsewhere it is a fraction of a cent in CELO.
+3. Each person runs `/pay` and gets a personal link that works in any wallet with a browser on the drive's network (MetaMask, Rabby, Coinbase Wallet, Valora, MiniPay's injected wallet). On Celo, a wallet with fee abstraction takes the gas out of the stablecoin; elsewhere it is a fraction of a cent in the network's own coin.
 4. A relative abroad, or another agent, pays a share over x402 in USD₮, USDC or USA₮, with no local bank account.
 5. The agent watches the chain and reads the tally back into the chat: who paid, who is outstanding, how much is left. `/remind` pings whoever still owes.
 6. Every contribution lands at the locked destination **in the same transaction**. The contract never holds a balance. (Bill drives are the exception described above: their locked destination is Earmark's own wallet, which pays the provider.)
 
-Earmark pays a wallet address, not a bank account. It guarantees the money reaches the account the group named; it does not guarantee that account belongs to an institution. It is not yet listed in MiniPay Discover, so MiniPay users open the pay page in another Celo wallet for now.
+Earmark pays a wallet address, not a bank account. It guarantees the money reaches the account the group named; it does not guarantee that account belongs to an institution. It is not yet listed in MiniPay Discover, so MiniPay users open the pay page in MiniPay's browser for now.
 
-## Agents Open for Business
+## Hackathon record
+
+Earmark won Best Stablecoin Adoption at Celo Agents at Work and first place at Open Rails. It entered Agents Open for Business in November 2026 and did not place. What was built for it is still live, and the proof is kept below.
+
+<details>
+<summary><b>Agents Open for Business, November 2026: what was built, with transactions</b></summary>
+
 
 ![Now agents pay too: Self Agent ID, Altana, Agent Vault](docs/images/r-agents.jpg)
 
@@ -137,7 +154,7 @@ The owner grants an Altana session once: only the USD₮ and USDC contracts, at 
 - **Check it:** on Celoscan, the session's token transfers show a USD₮ transfer to `0x0607…a527` for each run, and agent 232's show the same amount going to Earmark's wallet minutes later. The transactions are relayed, so the sender column is Altana's relayer and the session is the token's `from`.
 - **Revoked:** both standing orders have ended, and the owner revoked the session with `altana-revoke.ts` on 7 Dec: [0xaa42d479…](https://celoscan.io/tx/0xaa42d479e405d9ed67610b2d5ee7a3a985e10ed4748b5239d223b5328cb0fedd). The session key can no longer move anything.
 
-**Next: standing orders for everyone.** Today both standing orders run from the one session the owner granted. The next step is letting any member set one up from the bot or the website: create an Altana wallet with a passkey, grant Earmark a capped session for one person or bill, how much and how often, and see, pause or stop it from the chat.
+**Since then: standing orders for everyone.** Any member of a monthly collection can now set one up from the bot or the website: an Altana wallet behind a passkey, one capped key for their own share, and pause or stop from the chat. It was switched on on 12 December 2026.
 
 - Code: [`agent/src/altana.ts`](agent/src/altana.ts) (the session paying), [`agent/src/selfTopup.ts`](agent/src/selfTopup.ts) (the bill standing order), [`agent/scripts/altana-grant.ts`](agent/scripts/altana-grant.ts) (granting a session), [`agent/scripts/altana-revoke.ts`](agent/scripts/altana-revoke.ts) (revoking it).
 
@@ -151,16 +168,22 @@ Earmark buys paid Celo node reads from Chainstack on [buy](https://gateway.usebu
 
 Agent Vault also holds a login that the owner-only `/signin` uses; the password stays in the vault.
 
-## For other agents
+</details>
 
-Another agent can use Earmark without a Telegram account or a browser.
+## For other agents and apps
+
+Another agent or an app can use Earmark without a Telegram account or a browser. The full guide is [Build on Earmark](docs/build.md).
+
+![Agents and apps build on it: open a drive, hear every payment, show it anywhere](docs/images/r-build.jpg)
 
 - **Read and pay, no account.** `GET /api/drive/<code>` reads a drive. `GET /x402/drive/<code>?amt=2.50` answers `402` with the price, and the agent pays over x402 on Celo.
-- **Open drives, no gas.** A registered [Self agent](https://app.ai.self.xyz) signs `POST /api/agent/drives` (locked to a wallet) or `POST /api/agent/bill-drives` (a bill Earmark pays through AbaPay). Earmark checks the Self Agent ID on Celo, opens the drive and pays the gas. The limit is 5 drives per agent per day and 50 across all agents. The drive's page and pay link come back in the reply.
+- **Open drives, no gas.** A registered [Self agent](https://app.ai.self.xyz) signs `POST /api/agent/drives` (locked to a wallet, on any live chain) or `POST /api/agent/bill-drives` (a bill Earmark pays through AbaPay). Earmark checks the Self Agent ID on Celo, opens the drive and pays the gas. The limit is 5 drives per agent per day and 50 across all agents. The drive's page and pay link come back in the reply.
+- **Webhooks.** `POST /api/agent/hooks` gets a signed POST for `drive.payment`, `drive.filled` and `drive.closed`, on one drive or every drive the agent opens, retried for about seven hours. The wallet that opened a drive adds one from the drive's page.
+- **A badge.** `https://earmark.chat/badge/<code>.svg` is a live picture of a drive's progress for any website or README.
 - **Described for machines.** [`/api/openapi.json`](https://earmark.chat/api/openapi.json) and [`/llms.txt`](https://earmark.chat/llms.txt).
-- **MCP server.** [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm ([source](mcp/README.md)) gives Claude, Cursor or any MCP client six tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive` and `pay_drive`. Claude Code: `claude mcp add earmark -- npx -y earmark-chat-mcp`.
+- **MCP server.** [`earmark-chat-mcp`](https://www.npmjs.com/package/earmark-chat-mcp) on npm ([source](mcp/README.md)) gives Claude, Cursor or any MCP client ten tools: `get_drive`, `bill_options`, `quote_bill`, `open_drive`, `open_bill_drive`, `pay_drive`, `add_webhook`, `list_webhooks`, `test_webhook` and `remove_webhook`. Claude Code: `claude mcp add earmark -- npx -y earmark-chat-mcp`.
 
-Code: [`agent/src/agentApi.ts`](agent/src/agentApi.ts), [`agent/src/openapi.ts`](agent/src/openapi.ts), [`mcp/src/`](mcp/src/).
+Code: [`agent/src/agentApi.ts`](agent/src/agentApi.ts), [`agent/src/webhooks.ts`](agent/src/webhooks.ts), [`agent/src/openapi.ts`](agent/src/openapi.ts), [`mcp/src/`](mcp/src/).
 
 ## Docs
 
@@ -168,6 +191,7 @@ Code: [`agent/src/agentApi.ts`](agent/src/agentApi.ts), [`agent/src/openapi.ts`]
 - [What people use it for](docs/usecases.md)
 - [How it works](docs/how-it-works.md)
 - [Using it, and testing it end to end](docs/usage.md)
+- [Build on Earmark: the API, webhooks, the badge, the MCP server](docs/build.md)
 - [Architecture](docs/architecture.md)
 - [FAQ](docs/faq.md)
 - [Roadmap](docs/roadmap.md)
@@ -184,7 +208,7 @@ Node 24 and pnpm 11. Nothing here needs an API key, a wallet or any funds.
 
 ```bash
 pnpm install
-pnpm test        # contract tests, 117 agent tests, askbots
+pnpm test        # contract tests, the agent tests, askbots
 pnpm build:web   # the website
 pnpm compile     # the contract
 ```
@@ -212,7 +236,7 @@ That is the whole trust story: the destination is fixed before the first naira a
 
 One assumption: the Celo contract's `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. Found by an outside audit, rated informational. `Earmark.sol` now checks what actually arrived and refuses a payment that came up short; every new deployment carries that check, while the Celo contract (deployed from commit `1543987`) stays as it is, since nobody can change it.
 
-**More than one chain.** Earmark is live on Celo, Base, Arbitrum and Polygon (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on all three new chains, verified on Sourcify). Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
+**More than one chain.** Earmark is live on Celo, Base, Arbitrum and Polygon (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on all three new chains, verified on Sourcify), and Optimism is written in, waiting for its deploy. Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
 
 ### Repo layout
 

@@ -49,11 +49,25 @@ Where Textile has no direct route, Earmark goes through USD₮: Argentine pesos 
 | USA₮ | USD₮, USDC, cNGN, wARS, wBRL, wCOP, IDRX |
 | Anything else | That coin only |
 
+## On four chains
+
+A drive lives on one chain: Celo, Base, Arbitrum or Polygon, picked when it opens. Each chain has its own copy of the contract, and everyone pays on the drive's chain, so the transfer is still payer to destination in one transaction. Celo carries every coin, bills, swaps and x402; on Base, Arbitrum and Polygon a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and the rest of this page's Celo-only steps say so when asked.
+
+## Every month, and shares that pay themselves
+
+Whoever opened a drive can make it monthly: on the day they pick, Earmark opens that month's drive with the same coin, destination, amount and shares, prices a bill again, and posts it in the group. Only they can pause or stop it.
+
+On a Celo collection, a member can let their own wallet pay their share. They make a wallet behind a passkey with Altana and grant Earmark one key that can only move the collection's coin, up to a monthly cap the wallet enforces on chain, for twelve months. Each month Earmark moves the share and pays it into the drive in the member's name; if the drive cannot take it, it goes back. Earmark keeps that key encrypted and wipes it when the member stops, and the member can also remove it from the wallet themselves.
+
 ## Paying from outside the chat
 
-Nobody needs Telegram to pay. The pay link works in any Celo wallet's browser, and every open drive is also an **x402 endpoint**: an agent or a script asks for the price, signs a payment in USDT, USDC or USAT, and Celo's facilitator settles it.
+Nobody needs Telegram to pay. The pay link works in any wallet's browser on the drive's chain, and every open Celo drive is also an **x402 endpoint**: an agent or a script asks for the price, signs a payment in USDT, USDC or USAT, and Celo's facilitator settles it.
 
 Earmark records who signed each x402 payment and forwards it into the drive **only once the token itself confirms that exact authorisation was used**. A payment that never settled can never be paid out of someone else's money.
+
+## Telling other apps
+
+When a payment lands, the drive fills or it closes, Earmark can send a signed POST to a URL. An agent adds one over the API; the wallet that opened a drive adds one from its page. Every drive also has a live badge, an image any website can show. The details are in [Build on Earmark](./build.md).
 
 ## Paying over time
 

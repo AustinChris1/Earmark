@@ -22,6 +22,7 @@ On Celo mainnet unless it says otherwise.
 - Earmark for other agents: a registered Self agent opens drives and bill drives over HTTP without holding gas (5 a day per agent), described in OpenAPI and `llms.txt`, with an MCP server for Claude, Cursor and other MCP clients (`npx -y earmark-chat-mcp`).
 - Drives on Base, Arbitrum and Polygon as well as Celo, since 12 December 2026. Each chain has its own copy of the contract, verified on Sourcify; the new copies also check that the whole amount arrived (see [Architecture](architecture.md)). Off Celo a drive collects dollars (USDC; USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. Bills, paying in another currency, x402 and standing orders stay on Celo. The bot and the website ask which network; agents pass `chain`. No drive has been opened on the new chains yet. Code: [`agent/src/chains.ts`](../agent/src/chains.ts).
 - Standing orders for everyone, switched on 12 December 2026 (details under Next). No member has run one on mainnet yet.
+- Webhooks and badges, since 12 December 2026: a signed POST when a drive is paid, fills or closes, retried for about seven hours, added by a Self agent over the API and MCP server or by the wallet that opened a drive. Every drive has a live badge for any website, and a 🖼 button in Telegram. See [Build on Earmark](build.md).
 
 ## What Earmark depends on
 
@@ -51,13 +52,15 @@ AbaPay is the single point of failure worth naming. It has already happened once
 
 **Fewer ways for a bill to be stuck.** Every failure path ends in a refund, and a top-up AbaPay cannot deliver can now go to the second source instead (above). What still waits is a bill AbaPay took the money for and did not deliver: Earmark pays people back only once AbaPay's refund arrives, so it never pays them out of other drives' money. That wait should get shorter.
 
+**Optimism: written in, not deployed yet.** Optimism is in the chain list with USDC, and goes live the moment its contract is deployed and its address is set. It waits for a little ETH on Optimism in the agent's wallet.
+
 ## Later
 
 Nothing below is built, and none of it has a date.
 
 ### Also wanted
 
-- **More chains, and more on them.** Optimism next. Paying in another currency off Celo once there is liquidity to swap against, and gas paid in the coin you hold where a chain supports it.
+- **More on the other chains.** Paying in another currency off Celo once there is liquidity to swap against, and gas paid in the coin you hold where a chain supports it.
 
 - **Organisations.** One organiser, many payers: schools collecting fees, residents' associations collecting service charges, savings groups.
 

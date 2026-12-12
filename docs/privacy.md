@@ -5,7 +5,7 @@ Plain words, matching what the code does. Last updated 28 November 2026.
 ## The short version
 
 - Earmark keeps what it needs to run a drive in a group, and nothing about you that it does not use.
-- **Anything on Celo is public and permanent.** That includes drive labels, amounts, wallet addresses, and the note attached to a payment made from a pay link.
+- **Anything on chain is public and permanent,** on Celo, Base, Arbitrum and Polygon alike. That includes drive labels, amounts, wallet addresses, and the note attached to a payment made from a pay link.
 - No ads, no analytics, no cookies. The website remembers one thing in your browser: light or dark mode.
 
 ## What is public on the chain
@@ -25,6 +25,8 @@ Stored in Earmark's database (Turso), to run the bot:
 | Your wallet address, if you link it with `/verify` | To check your Self badge |
 | For a bill drive: the provider, the meter or phone number, the amount, and the token or receipt AbaPay returns | To pay the bill and give the token to the group that paid for it |
 | For a swap or an x402 payment: the paying wallet and the transaction | To return change or a refund to the right person |
+| For a webhook: the URL, the events, a secret, and the last deliveries with your server's answer | To send the events and show whether they arrive. The drive page shows only the URL's host |
+| For a share that pays itself: the Altana wallet, the monthly cap and one session key, encrypted | To pay the share each month. The key is wiped when the order stops |
 
 Leaving a group removes you from that group's list. Payment records stay, because they mirror the chain.
 
@@ -38,7 +40,8 @@ Leaving a group removes you from that group's list. Payment records stay, becaus
 | Ripio | Your wallet address and amount, in the link you choose to open | Only if you tap a Ripio link. Ripio runs its own identity checks |
 | Self | Nothing from Earmark. The document is read on your phone | Only if you verify |
 | Agent Vault | The https address you pass to `/signin`, and the buy route and price when its wallet pays one | When you ask Earmark to sign in, and when it buys its model or a backup node. The password and the wallet's key stay in Agent Vault |
-| Altana | A signed pull of USD₮ or USDC from a session you granted | When that session funds a thrift round |
+| Altana | A signed pull of USD₮ or USDC from a session you granted | When that session funds a thrift round, or pays your share each month |
+| Your webhook server | The drive's public details and each payment, signed | Only for webhooks the drive's opener or an agent added |
 | buy (usebuy.ai) and Cencori, an AI gateway | The sentence you typed | Only when you describe a new drive in a sentence |
 | Render, Turso, Chainstack | Hosting, the database, chain reads | Always, as infrastructure |
 

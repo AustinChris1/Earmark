@@ -225,3 +225,9 @@ export const addHook = (driveId: number, url: string, events: HookEvent[], signa
 export const removeHook = (hookId: string, signature: string) => post<{ ok: true }>(`/api/hooks/${hookId}/remove`, { signature });
 export const testHook = (hookId: string, signature: string) =>
   post<{ ok: true; hook: { deliveries: HookDelivery[] } }>(`/api/hooks/${hookId}/test`, { signature });
+
+/** Where links in copied snippets should point: this site, or earmark.chat while working locally. */
+export const publicOrigin = () => {
+  const o = typeof window === "undefined" ? "" : window.location.origin;
+  return !o || /localhost|127\.0\.0\.1/.test(o) ? "https://earmark.chat" : o;
+};

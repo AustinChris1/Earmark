@@ -4,7 +4,7 @@ Plain words, matching what the code does. Last updated 30 November 2026.
 
 ## The short version
 
-- Earmark is experimental software on Celo, offered as is. It is not a bank.
+- Earmark is experimental software on Celo, Base, Arbitrum and Polygon, offered as is. It is not a bank.
 - **A wallet drive pays the address shown, and nobody can reverse it.** Check the destination before you pay.
 - When Earmark holds money for a moment, for a bill, a swap or an agent's payment, anything it does not use goes back to whoever paid.
 - Earmark charges no fee.
@@ -12,7 +12,7 @@ Plain words, matching what the code does. Last updated 30 November 2026.
 
 ## What Earmark is
 
-Earmark is software and an agent on Celo. A group opens a collection, a "drive", for one named thing, and the drive's destination is written to a contract when it opens. The contract has no owner and no withdraw, so the destination cannot be changed afterwards by anyone, including Earmark.
+Earmark is software and an agent on Celo, Base, Arbitrum and Polygon. A group opens a collection, a "drive", for one named thing, and the drive's destination is written to a contract when it opens. The contract has no owner and no withdraw, so the destination cannot be changed afterwards by anyone, including Earmark.
 
 It was built for Celo hackathons and is still young. It is not a bank, a money transmitter or an exchange, and it does not hold wallet drives' money.
 

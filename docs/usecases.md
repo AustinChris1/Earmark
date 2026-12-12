@@ -61,13 +61,19 @@ Lock the collection to the hospital's wallet. People who have never met the orga
 
 Someone wants to help but has no local bank account and no interest in a new app.
 
-They open the link, pay from any Celo wallet in whatever they hold, and that is the whole interaction. No Telegram, no account, no app.
+They open the link, pay from the wallet they already have, on Celo, Base, Arbitrum or Polygon, in whatever they hold, and that is the whole interaction. No Telegram, no account, no app.
 
 ## 10. An agent paying on someone's behalf
 
 A person's own AI agent settles their share, with no wallet screen and no app.
 
-Every open collection is an x402 endpoint, so an agent pays with one command and the payment is counted in the group tally like any other.
+Every open Celo collection is an x402 endpoint, so an agent pays with one command and the payment is counted in the group tally like any other. An agent with a Self Agent ID can also open the collection itself, and hear about every payment through a webhook.
+
+## 11. A club or a newsletter collecting in public
+
+A community raising money for one thing wants the progress on its own website, not only in a chat.
+
+Open the drive, copy its badge onto the page, and add a webhook so the site can thank each payer as their share lands.
 
 ---
 

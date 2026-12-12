@@ -16,6 +16,7 @@ import {
   type HookCreated,
   type HookEvent,
   type HookSummary,
+  publicOrigin,
 } from "../lib/api";
 import { notify } from "../lib/notify";
 
@@ -56,7 +57,7 @@ const STATUS: Record<HookSummary["status"], { label: string; color: string }> = 
  * any of this, so webhooks stay folded away until asked for.
  */
 export function SharePanel({ drive, chain }: { drive: Drive; chain: Chain }) {
-  const origin = window.location.origin;
+  const origin = publicOrigin();
   const page = `${origin}/d/${drive.code}`;
   const badge = `${origin}/badge/${drive.code}.svg`;
   const snippets = {
@@ -126,7 +127,7 @@ export function SharePanel({ drive, chain }: { drive: Drive; chain: Chain }) {
         A live badge that links here. It updates every minute.
       </p>
       <a href={page} className="mt-4 block w-fit max-w-full rounded-[14px]" aria-label={`${drive.label}, on Earmark`}>
-        <img src={badge} alt="" width={360} height={76} className="h-auto max-w-full" loading="lazy" decoding="async" />
+        <img src={`/badge/${drive.code}.svg`} alt="" width={360} height={76} className="h-auto max-w-full" loading="lazy" decoding="async" />
       </a>
       <div className="mt-3 flex flex-wrap gap-2">
         {(["html", "markdown"] as const).map((k) => (

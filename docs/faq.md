@@ -28,11 +28,19 @@ On a bill drive, unused money comes back after the provider is paid. If the bill
 
 ## Which wallets and tokens work?
 
-Any Celo wallet with a browser or a connect button: MetaMask, Rabby, Valora and MiniPay's injected wallet. Twenty six Celo stablecoins, each checked on chain before it was listed: the dollar coins (USDT, USDC, USAT, USDm), cNGN and NGNm for naira, IDRX for rupiah, the Mento local currencies (KESm, GHSm, ZARm, XOFm, BRLm, COPm and more) and Ripio's wFIAT for Latin America (wARS, wBRL, wMXN, wCOP, wPEN, wCLP). A drive is opened in one token. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos (wARS), reais (wBRL), Colombian pesos (wCOP), naira (cNGN) or rupiah (IDRX), and Earmark swaps those in. The pay page opens on the coins that can pay that drive. Search finds the rest and says when one is not accepted. Earmark is not yet listed in MiniPay Discover, so open the pay link in MiniPay's browser rather than through a Discover wrapper.
+Any wallet with a browser or a connect button: MetaMask, Rabby, Coinbase Wallet, Valora and MiniPay's injected wallet. On Base, Arbitrum and Polygon a drive collects dollars: USDC, and USD₮ on Arbitrum and Polygon. On Celo, twenty six stablecoins, each checked on chain before it was listed: the dollar coins (USDT, USDC, USAT, USDm), cNGN and NGNm for naira, IDRX for rupiah, the Mento local currencies (KESm, GHSm, ZARm, XOFm, BRLm, COPm and more) and Ripio's wFIAT for Latin America (wARS, wBRL, wMXN, wCOP, wPEN, wCLP). A drive is opened in one token. A USD₮ drive can also be paid in USDC, USA₮, Argentine pesos (wARS), reais (wBRL), Colombian pesos (wCOP), naira (cNGN) or rupiah (IDRX), and Earmark swaps those in. The pay page opens on the coins that can pay that drive. Search finds the rest and says when one is not accepted. Earmark is not yet listed in MiniPay Discover, so open the pay link in MiniPay's browser rather than through a Discover wrapper.
 
 ## Which chains does Earmark run on?
 
 Celo, Base, Arbitrum and Polygon. Opening a drive asks which network it should run on, and everyone pays on that network. Celo is the only one with every coin, bills and paying in another currency; elsewhere a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. MiniPay works on Celo only, so a drive on another network is paid from MetaMask, Coinbase Wallet or another wallet that has it.
+
+## Can my app or agent hear about payments?
+
+Yes. A webhook sends a signed POST to your server when a drive is paid, reaches its target or closes, and retries for about seven hours if your server is down. An agent adds one over the API or the MCP server. The wallet that opened a drive adds one from the drive's page by signing a message. See [Build on Earmark](./build.md).
+
+## Can I show a drive on my own website?
+
+Yes. Every drive has a live badge, a small picture of its label and progress that links to the pay page. Copy it from the drive's page, or tap 🖼 Website badge in Telegram.
 
 ## Can a group pay on a date?
 
@@ -48,7 +56,7 @@ Yes. Every open drive is also an x402 endpoint: a request to it answers 402 with
 
 ## Can it pay my school's bank account?
 
-Not a school bank account. Earmark pays a wallet the group locked, or, on a bill drive, a Nigerian electricity or airtime provider, or a phone top-up abroad. It does not prove that a wallet belongs to an institution. Check the address on Celoscan before you pay.
+Not a school bank account. Earmark pays a wallet the group locked, or, on a bill drive, a Nigerian electricity or airtime provider, or a phone top-up abroad. It does not prove that a wallet belongs to an institution. Check the address on the drive's explorer before you pay.
 
 ## What if the person who opened the drive typed the wrong address?
 
@@ -56,7 +64,7 @@ They can close the drive so nobody else pays it, then open a correct one. Money 
 
 ## What does it cost?
 
-Earmark takes no fee. You pay Celo network gas, which is a fraction of a cent. Inside a wallet that supports fee abstraction the gas comes out of the stablecoin itself; in MetaMask it is paid in CELO.
+Earmark takes no fee. You pay the network's gas, usually a fraction of a cent. On Celo, a wallet that supports fee abstraction takes the gas out of the stablecoin itself, and MetaMask pays it in CELO. On Base and Arbitrum it is paid in ETH, and on Polygon in POL.
 
 ## Can the bill be paid over time?
 
@@ -68,7 +76,7 @@ No. The bot is the easiest way for a group. In a browser, connect a wallet to se
 
 ## Can anyone see my drive?
 
-Anyone with the pay link can open it and pay. The drives page does not list other people's drives. The drive is still on Celo, so the label and the amounts are public on the chain once someone knows the number. Do not put a secret in the label.
+Anyone with the pay link can open it and pay. The drives page does not list other people's drives. The drive is still on chain, so the label and the amounts are public once someone knows the number. Do not put a secret in the label.
 
 ## What does the AI actually decide?
 

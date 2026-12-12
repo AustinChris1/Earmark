@@ -3,10 +3,12 @@
 ## The shape
 
 ```
-Telegram group ─┐
-browser /app   ─┼─► agent (Node) ─► Earmark.sol on Celo ─► locked wallet
-another agent  ─┘        │
-   (x402)                ├─ Textile FX ── swaps pesos, reais, naira, rupiah, dollars
+Telegram group ─┐                     ┌─► Earmark.sol on Celo ─────┐
+browser /app   ─┼─► agent (Node) ─────┼─► Earmark.sol on Base ─────┼─► locked wallet
+another agent  ─┘        │            ├─► Earmark.sol on Arbitrum ─┤
+   (x402, API, MCP)      │            └─► Earmark.sol on Polygon ──┘
+                         ├─ webhooks ──── signed POSTs to apps when a drive is paid, fills, closes
+                         ├─ Textile FX ── swaps pesos, reais, naira, rupiah, dollars
                          ├─ AbaPay ────── pays bills over x402
                          ├─ Altana ────── a capped session can fund a thrift round
                          ├─ Agent Vault ─ signs in on a site, and its wallet pays buy calls
@@ -32,7 +34,7 @@ The contract on Celo was deployed from `Earmark.sol` at commit `1543987`. Later 
 
 ## More than one chain
 
-Earmark can run on several EVM chains at once: Celo, Base, Arbitrum and Polygon are written in. A chain goes live when its contract address is set (`EARMARK_ADDRESS` for Celo, `EARMARK_ADDRESS_BASE` and so on for the rest). Until then nothing reads it and no picker shows it.
+Earmark runs on several EVM chains at once: Celo, Base, Arbitrum and Polygon are live, and Optimism is written in. A chain goes live when its contract address is set (`EARMARK_ADDRESS` for Celo, `EARMARK_ADDRESS_BASE` and so on for the rest). Until then nothing reads it and no picker shows it.
 
 | Chain | Contract | Source |
 |---|---|---|
@@ -54,7 +56,11 @@ Base, Arbitrum and Polygon share an address because the agent's key deployed Ear
 | File | Job |
 |---|---|
 | `bot.ts`, `keyboards.ts` | The buttons and guided flows. Privacy mode is on, so free text arrives only as replies to the bot's own prompts |
-| `watcher.ts` | Reads `Contributed` and `DriveClosed` logs every twelve seconds and announces them |
+| `chains.ts` | Every chain Earmark knows, which are live, and the drive-number arithmetic |
+| `watcher.ts` | One per live chain: reads `Contributed` and `DriveClosed` logs every twelve seconds, announces them, and queues webhooks |
+| `webhooks.ts`, `hooksApi.ts` | Webhooks: who may add one, the URL check, HMAC signing, delivery with retries. Also the `/badge/<code>.svg` picture |
+| `agentApi.ts`, `openapi.ts` | Opening drives for Self agents, the OpenAPI description and `llms.txt` |
+| `recurring.ts`, `orders.ts` | Monthly collections, and members' shares that pay themselves from their own Altana wallets |
 | `scheduler.ts` | Nudges instalments that fell due |
 | `x402.ts` | Answers 402, records who signed, forwards once the payment settled |
 | `corridor.ts`, `corridorService.ts`, `textile.ts` | Paying in another coin: quote, firm RFQ, swap, contribute, return the rest |
