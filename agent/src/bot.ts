@@ -70,6 +70,8 @@ import {
   planMenuKeyboard,
   refreshKeyboard,
   replyMenu,
+  repeatDayKeyboard,
+  repeatManageKeyboard,
 } from "./keyboards.js";
 import { collectorIsHuman } from "./verify.js";
 import { aiEnabled, parseDriveRequest } from "./ai.js";
@@ -80,6 +82,8 @@ import { onStandingOrderNote, stopStandingOrder } from "./standingOrder.js";
 import { parseRound } from "./round.js";
 import { canStopRound, onRoundNote, openRound, roundStatusText, stopRound } from "./roundService.js";
 import { signInTo } from "./vaultSignin.js";
+import { changeFromChat, nextOpening, onRepeatNotes, ordinal, repeatFromChat, REPEAT_DAYS } from "./recurring.js";
+import { repeatsForChat } from "./db.js";
 
 let bot: Bot | null = null;
 
@@ -166,6 +170,7 @@ const KNOWN_COMMANDS = new Set([
   "remind",
   "verify",
   "close",
+  "monthly",
 ]);
 
 /**
@@ -210,6 +215,60 @@ async function showDrive(ctx: Context, d: DriveRow, header = "") {
     ...HTML,
     reply_markup: driveKeyboard(d.id, { closed: !!d.closed }),
   });
+}
+
+// --- Monthly collections -------------------------------------------------------------------------
+
+function repeatLine(r: { day: number; paused: number; label: string; last_period: string; hour_utc: number; note: string | null }) {
+  const state = r.paused ? "paused" : `next on ${nextOpening(new Date(), r.day, r.hour_utc, r.last_period)}`;
+  const note = r.note ? `\n   <i>Last month: ${escape(r.note)}</i>` : "";
+  return `🔁 <b>${escape(r.label)}</b>, on the ${ordinal(r.day)} of every month, ${state}${note}`;
+}
+
+async function showMonthly(ctx: Context) {
+  const rows = await repeatsForChat(chatId(ctx));
+  if (!rows.length) {
+    return ctx.reply("Nothing here opens every month yet. On any drive, tap <b>🔁 Repeat monthly</b>: rent, a service charge, the electricity.", HTML);
+  }
+  for (const r of rows) await ctx.reply(repeatLine(r), { ...HTML, reply_markup: repeatManageKeyboard(r.id, !!r.paused) });
+}
+
+async function onRepeatButton(ctx: Context, data: string) {
+  if (!ctx.from) return;
+  const [, kind, a, b] = data.split(":");
+  const tgId = String(ctx.from.id);
+  try {
+    if (kind === "n") {
+      await ctx.answerCallbackQuery();
+      const d = await getDrive(Number(a));
+      if (!d) return ctx.reply("I do not know that drive.");
+      if (d.collector_tg && d.collector_tg !== tgId) return ctx.reply("Only whoever opened the drive can make it monthly.");
+      return ctx.reply(
+        `<b>Open “${escape(d.label)}” again every month?</b>\nSame coin, same locked destination, same amount and the same shares. A bill is priced again each month.\n\nWhich day of the month?`,
+        { ...HTML, reply_markup: repeatDayKeyboard(d.id, REPEAT_DAYS) },
+      );
+    }
+    if (kind === "d") {
+      const r = await repeatFromChat(Number(a), chatId(ctx), tgId, Number(b));
+      await ctx.answerCallbackQuery({ text: "Done" });
+      await ctx.deleteMessage().catch(() => {});
+      return ctx.reply(
+        `${repeatLine(r)}\n\nEarmark opens each month's drive and posts it here. It never pays one: the group pays, as always. Only you can pause or stop it. /monthly lists them.`,
+        { ...HTML, reply_markup: repeatManageKeyboard(r.id, false) },
+      );
+    }
+    const action = kind === "p" ? "pause" : kind === "r" ? "resume" : kind === "s" ? "stop" : null;
+    if (!action) return ctx.answerCallbackQuery();
+    const r = await changeFromChat(Number(a), tgId, action);
+    await ctx.answerCallbackQuery({ text: action === "stop" ? "Stopped" : action === "pause" ? "Paused" : "Resumed" });
+    if (action === "stop") {
+      await ctx.editMessageReplyMarkup().catch(() => {});
+      return ctx.reply(`⏹ <b>${escape(r.label)}</b> will not open again. Drives already open stay open.`, HTML);
+    }
+    return ctx.editMessageText(repeatLine(r), { ...HTML, reply_markup: repeatManageKeyboard(r.id, !!r.paused) }).catch(() => {});
+  } catch (e) {
+    return ctx.answerCallbackQuery({ text: (e as Error).message.slice(0, 190), show_alert: true }).catch(() => {});
+  }
 }
 
 // One place that opens a drive, so the typed command and the guided flow cannot drift apart.
@@ -945,6 +1004,8 @@ function registerHandlers(b: Bot) {
     return ctx.reply(escape(result.detail));
   });
 
+  b.command("monthly", (ctx) => showMonthly(ctx));
+
   b.command("close", async (ctx) => {
     // "/close" closes this chat's latest drive; "/close 2" closes drive 2, from wherever it was opened.
     const typed = (ctx.match ?? "").trim();
@@ -959,6 +1020,7 @@ function registerHandlers(b: Bot) {
     if (action === "bill") return startBillWizard(ctx);
     if (action === "abroad") return startAbroadWizard(ctx);
     if (action === "verify") return showVerify(ctx);
+    if (action === "monthly") return showMonthly(ctx);
     const d = await currentDrive(ctx);
     if (!d) return ctx.reply("No drive in this chat yet. Tap New drive to open one.");
     if (action === "split") return splitIfUnpaid(ctx, d);
@@ -1020,6 +1082,8 @@ function registerHandlers(b: Bot) {
       await ctx.editMessageReplyMarkup().catch(() => {});
       return ctx.reply("Thrift round stopped. Nothing more will be swapped or sent.");
     }
+
+    if (data.startsWith("rp:")) return onRepeatButton(ctx, data);
 
     if (data === CB.dismiss) {
       await ctx.answerCallbackQuery();
@@ -1308,6 +1372,26 @@ export function startBot(): Bot | null {
       ...(withStop ? { reply_markup: new InlineKeyboard().text("⏹ Stop daily top-up", "st:stop") } : {}),
     });
   });
+  onRepeatNotes(
+    async ({ repeat, drive, billNote }) => {
+      if (repeat.chat_id === "web") return;
+      const shares = await sharesFor(drive.id);
+      const owed = shares.length ? `\n\n${shares.map((s) => mention(s.tg_id, s.name)).join(" ")}: your share is set, tap “Pay my share”.` : "";
+      const priced = billNote ? `\nThe bill was ${billNote}.` : "";
+      await bot!.api.sendMessage(
+        repeat.chat_id,
+        `🔁 <b>This month's drive is open.</b>${priced}\n\n${driveCard(drive, [], env.PUBLIC_URL, holdsPool(drive.destination))}${owed}`,
+        { ...HTML, reply_markup: driveKeyboard(drive.id) },
+      );
+    },
+    async ({ repeat, reason }) => {
+      if (repeat.chat_id === "web") return;
+      await bot!.api.sendMessage(repeat.chat_id, `🔁 Could not open this month's <b>${escape(repeat.label)}</b>: ${escape(reason)}`, {
+        ...HTML,
+        reply_markup: repeatManageKeyboard(repeat.id, !!repeat.paused),
+      });
+    },
+  );
   onRoundNote(async (chat, html, withStop) => {
     await bot!.api.sendMessage(chat, html, {
       ...HTML,
@@ -1331,6 +1415,7 @@ export function startBot(): Bot | null {
         { command: "menu", description: "Show the button menu" },
         { command: "verify", description: "Prove you are a real person, once" },
         { command: "close", description: "Close the drive, or /close <code>" },
+        { command: "monthly", description: "Collections that open again every month" },
         { command: "round", description: "Pay one person on a set date, in their coin" },
         { command: "help", description: "What Earmark does" },
       ];

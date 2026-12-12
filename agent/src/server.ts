@@ -14,8 +14,9 @@ import { agentGate } from "./agentGate.js";
 import { loadRound, roundGuard, roundPublic } from "./roundService.js";
 import { linkHandler, nonceHandler, sessionHandler, statusHandler } from "./verify.js";
 import { isTestDrive, pickFeatured } from "./featured.js";
+import { nextOpening, repeatFromWallet, stopFromWallet } from "./recurring.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
-import { failedBuyCalls, getBill, paidBuyCalls, selfAgentPayments } from "./db.js";
+import { failedBuyCalls, getBill, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
 import { buyEnabled, buyPausedUntil } from "./buy.js";
 import { maskNumber } from "./bills.js";
 import { PROVIDERS } from "./abapay.js";
@@ -413,6 +414,29 @@ app.post("/api/drive/:id/receipt", async (req, res) => {
   }
 });
 
+// Monthly collections set up from the website: the wallet that opened the drive signs.
+app.post("/api/drive/:id/repeat", async (req, res) => {
+  try {
+    const sig = (req.body ?? {}).signature;
+    if (!isHex(sig)) return res.status(400).json({ error: "Sign the message in your wallet." });
+    const r = await repeatFromWallet(parseDriveRef(String(req.params.id)) ?? 0, Number((req.body ?? {}).day), sig as Hex);
+    res.json({ ok: true, day: r.day, nextOn: nextOpening(new Date(), r.day, r.hour_utc, r.last_period) });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
+app.post("/api/drive/:id/repeat/stop", async (req, res) => {
+  try {
+    const sig = (req.body ?? {}).signature;
+    if (!isHex(sig)) return res.status(400).json({ error: "Sign the message in your wallet." });
+    await stopFromWallet(parseDriveRef(String(req.params.id)) ?? 0, sig as Hex);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
 app.get("/api/drive/:id/corridor-quote", corridorQuoteHandler);
 app.post("/api/corridor", corridorSubmitHandler);
 app.get("/api/corridor/:id", corridorStatusHandler);
@@ -480,6 +504,19 @@ app.get("/api/drive/:id", async (req, res) => {
         const t = tokenByAddress(onchain.token);
         if (!t || !rampCountry(t.symbol)) return null;
         return { country: rampCountry(t.symbol), offramp: offrampUrl(t.symbol, formatUnits(onchain.raised, t.decimals)) };
+      })(),
+      // Opens again every month: which day, whether paused, and this month's drive.
+      repeat: await (async () => {
+        const r = await repeatForDrive(id);
+        if (!r) return null;
+        return {
+          day: r.day,
+          paused: !!r.paused,
+          nextOn: r.paused ? null : nextOpening(new Date(), r.day, r.hour_utc, r.last_period),
+          latest: driveCode(r.last_drive),
+          setUpOn: r.created_by.startsWith("wallet:") ? "web" : "telegram",
+          note: r.note,
+        };
       })(),
       payments: (await paymentsFor(id)).map((p) => ({
         tx: p.tx_hash,

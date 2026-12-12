@@ -26,6 +26,11 @@ export const CB = {
   billCancel: "bl:no",
   dismiss: "x",
   join: "m:join",
+  repeat: (id: number) => `rp:n:${id}`,
+  repeatDay: (id: number, day: number) => `rp:d:${id}:${day}`,
+  repeatPause: (rid: number) => `rp:p:${rid}`,
+  repeatResume: (rid: number) => `rp:r:${rid}`,
+  repeatStop: (rid: number) => `rp:s:${rid}`,
 };
 
 export function driveKeyboard(id: number, opts: { closed?: boolean } = {}) {
@@ -34,6 +39,7 @@ export function driveKeyboard(id: number, opts: { closed?: boolean } = {}) {
     kb.text("Pay my share", CB.pay(id)).text("Who has paid", CB.tally(id)).row();
     kb.text("Split evenly", CB.split(id)).text("Set instalments", CB.planMenu(id)).row();
     kb.text("Nudge everyone", CB.remind(id)).text("Close drive", CB.close(id)).row();
+    kb.text("🔁 Repeat monthly", CB.repeat(id)).row();
   } else {
     kb.text("Who has paid", CB.tally(id)).row();
   }
@@ -206,6 +212,7 @@ export const MENU = {
   remind: "🔔 Nudge everyone",
   plan: "🗓 Instalments",
   verify: "✅ Verify me",
+  monthly: "🔁 Monthly",
 } as const;
 
 // Inline menu works everywhere, including groups where privacy mode hides plain text.
@@ -221,8 +228,9 @@ export function menuKeyboard() {
     .text(MENU.remind, "m:remind")
     .row()
     .text(MENU.plan, "m:plan")
-    .text(MENU.verify, "m:verify")
+    .text(MENU.monthly, "m:monthly")
     .row()
+    .text(MENU.verify, "m:verify")
     .text("Dismiss", CB.dismiss);
 }
 
@@ -234,9 +242,26 @@ export function replyMenu() {
       [{ text: MENU.new }, { text: MENU.bill }],
       [{ text: MENU.pay }, { text: MENU.split }],
       [{ text: MENU.tally }, { text: MENU.remind }],
-      [{ text: MENU.plan }, { text: MENU.verify }],
+      [{ text: MENU.plan }, { text: MENU.monthly }],
+      [{ text: MENU.verify }],
     ],
     resize_keyboard: true,
     is_persistent: true,
   };
+}
+
+/** Which day of the month a repeat opens. 1 to 28 only, so every month has the day. */
+export function repeatDayKeyboard(id: number, days: readonly number[]) {
+  const kb = new InlineKeyboard();
+  days.forEach((d, i) => {
+    kb.text(`${d}`, CB.repeatDay(id, d));
+    if (i % 4 === 3) kb.row();
+  });
+  return kb.row().text("Cancel", CB.dismiss);
+}
+
+export function repeatManageKeyboard(rid: number, paused: boolean) {
+  return new InlineKeyboard()
+    .text(paused ? "▶️ Resume" : "⏸ Pause", paused ? CB.repeatResume(rid) : CB.repeatPause(rid))
+    .text("⏹ Stop", CB.repeatStop(rid));
 }

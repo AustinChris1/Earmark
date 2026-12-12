@@ -40,6 +40,7 @@ import { toDataSuffix } from "@celo/attribution-tags";
 import { CoinMark, CoinPicker } from "../components/CoinPicker";
 import { Shell } from "../components/Shell";
 import { PayQr } from "../components/PayQr";
+import { RepeatPanel } from "../components/RepeatPanel";
 import { ensureChain } from "../lib/wallet";
 import { coinName, getBillReceipt, getDrive, type BillReceipt, type Drive } from "../lib/api";
 import { coinFace, coinIcon, COIN_FACES } from "../lib/coins";
@@ -685,6 +686,8 @@ export function DrivePage() {
                   </div>
                 </div>
               )}
+
+              {chain && <RepeatPanel drive={drive} chain={chain} onChange={refresh} />}
 
               {target > 0n && (
                 <p className="mt-6 flex flex-wrap items-baseline gap-x-2">

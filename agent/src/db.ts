@@ -143,6 +143,26 @@ const SCHEMA = [
      notified INTEGER NOT NULL DEFAULT 0,
      created_at INTEGER NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS repeats (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     source_drive INTEGER NOT NULL,
+     chat_id TEXT NOT NULL,
+     label TEXT NOT NULL,
+     day INTEGER NOT NULL,
+     hour_utc INTEGER NOT NULL DEFAULT 8,
+     created_by TEXT NOT NULL,
+     last_period TEXT NOT NULL,
+     last_drive INTEGER NOT NULL,
+     paused INTEGER NOT NULL DEFAULT 0,
+     stopped_at INTEGER,
+     note TEXT,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS repeat_drives (
+     repeat_id INTEGER NOT NULL,
+     drive_id INTEGER NOT NULL,
+     PRIMARY KEY (repeat_id, drive_id)
+   )`,
 ];
 
 // Columns added after a table first shipped. SQLite has no ADD COLUMN IF NOT EXISTS, so a column
@@ -759,4 +779,76 @@ export async function failedBuyCalls(limit = 20): Promise<BuyCall[]> {
 
 export async function recentBuyCalls(limit = 50): Promise<BuyCall[]> {
   return all<BuyCall>(`SELECT service, amount, token, tx, ok, note, created_at FROM buy_calls ORDER BY id DESC LIMIT ?`, [limit]);
+}
+
+// --- Monthly collections ------------------------------------------------------------------------
+
+export type RepeatRow = {
+  id: number;
+  /** The drive it was set up on: its coin, destination, amount, shares and bill are copied each month. */
+  source_drive: number;
+  chat_id: string;
+  /** The label without the month, so each month's drive reads "<label> · Jan 2027". */
+  label: string;
+  /** Day of the month it opens, 1 to 28 so every month has it. */
+  day: number;
+  hour_utc: number;
+  /** "tg:<id>" or "wallet:<address>": the only one who may pause or stop it. */
+  created_by: string;
+  /** The last month a drive was opened for, "YYYY-MM". */
+  last_period: string;
+  last_drive: number;
+  paused: number;
+  stopped_at: number | null;
+  /** Why the last run did not open a drive, shown to whoever set it up. */
+  note: string | null;
+  created_at: number;
+};
+
+export async function insertRepeat(r: Pick<RepeatRow, "source_drive" | "chat_id" | "label" | "day" | "hour_utc" | "created_by" | "last_period" | "last_drive">) {
+  const res = await db.execute({
+    sql: `INSERT INTO repeats (source_drive, chat_id, label, day, hour_utc, created_by, last_period, last_drive, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [r.source_drive, r.chat_id, r.label, r.day, r.hour_utc, r.created_by, r.last_period, r.last_drive, now()],
+  });
+  return Number(res.lastInsertRowid);
+}
+
+export function getRepeat(id: number) {
+  return one<RepeatRow>(`SELECT * FROM repeats WHERE id = ?`, [id]);
+}
+
+/** The live repeat a drive belongs to, whether it is the drive it was set up on or one it opened. */
+export function repeatForDrive(driveId: number) {
+  return one<RepeatRow>(
+    `SELECT r.* FROM repeats r JOIN repeat_drives x ON x.repeat_id = r.id
+     WHERE r.stopped_at IS NULL AND x.drive_id = ? ORDER BY r.id DESC LIMIT 1`,
+    [driveId],
+  );
+}
+
+export function repeatsForChat(chatId: string) {
+  return all<RepeatRow>(`SELECT * FROM repeats WHERE chat_id = ? AND stopped_at IS NULL ORDER BY id`, [chatId]);
+}
+
+export function activeRepeats() {
+  return all<RepeatRow>(`SELECT * FROM repeats WHERE stopped_at IS NULL AND paused = 0 ORDER BY id`);
+}
+
+export async function setRepeat(id: number, fields: Partial<Pick<RepeatRow, "last_period" | "last_drive" | "paused" | "stopped_at" | "note">>) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await run(`UPDATE repeats SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, [
+    ...keys.map((k) => (fields as Record<string, InValue>)[k] ?? null),
+    id,
+  ]);
+}
+
+/** Every drive a repeat opened, so any month's link leads back to it. */
+export async function linkRepeatDrive(repeatId: number, driveId: number) {
+  await run(`INSERT OR IGNORE INTO repeat_drives (repeat_id, drive_id) VALUES (?, ?)`, [repeatId, driveId]);
+}
+
+export function drivesOfRepeat(repeatId: number) {
+  return all<{ drive_id: number }>(`SELECT drive_id FROM repeat_drives WHERE repeat_id = ? ORDER BY drive_id DESC`, [repeatId]);
 }

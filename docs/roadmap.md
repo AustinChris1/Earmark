@@ -1,6 +1,6 @@
 # Roadmap
 
-What is built, what is next, and what Earmark depends on. Honest about the difference: everything under "Next" and "Later" is a plan, not a promise. Last updated 4 December 2026.
+What is built, what is next, and what Earmark depends on. Honest about the difference: everything under "Next" and "Later" is a plan, not a promise. Last updated 12 December 2026.
 
 ## Built and live on Celo mainnet
 
@@ -15,6 +15,7 @@ What is built, what is next, and what Earmark depends on. Honest about the diffe
 - Standing orders from the owner's Altana session: a cNGN payment swapped on Textile and sent only to a locked wallet, and an airtime bill the owner's Self agent pays over x402.
 - An Altana session that can fund the round, inside a daily cap, until it expires.
 - Agent Vault paying Earmark's buy calls under the owner's card limits, and sign-in from `/signin`. Earmark never holds the vault's key or the password.
+- Monthly collections: a drive opens again on the same day every month, with the same coin, destination and shares, and a bill priced again by AbaPay. Set up from Telegram or by the opening wallet on the website; only whoever set it up can pause or stop it.
 
 ## What Earmark depends on
 
@@ -63,7 +64,6 @@ The honest version: a collection on Base would be a locked destination, shares a
 
 ### Also wanted
 
-- **Recurring collections,** for rent and bills that come every month.
 - **Organisations.** One organiser, many payers: schools collecting fees, residents' associations collecting service charges, savings groups.
 
 ## Not planned

@@ -44,6 +44,8 @@ export type Drive = {
   unattached: boolean;
   /** Other coins this drive can be paid in; Earmark swaps them into the drive's coin. */
   payOptions: string[];
+  /** Opens again every month on `day`; `latest` is this month's drive code. */
+  repeat: { day: number; paused: boolean; nextOn: string | null; latest: string; setUpOn: "web" | "telegram"; note: string | null } | null;
   payments: Payment[];
 };
 
@@ -94,6 +96,15 @@ export const getIntlCountries = () => get<IntlCountry[]>(`/api/bills/intl`);
 export const getIntlOperators = (country: string) => get<IntlOperator[]>(`/api/bills/intl?country=${encodeURIComponent(country)}`);
 export const getIntlPlans = (operator: string) => get<IntlPlan[]>(`/api/bills/intl?operator=${encodeURIComponent(operator)}`);
 export const getBillReceipt = (driveId: number, signature: string) => post<BillReceipt>(`/api/drive/${driveId}/receipt`, { signature });
+
+/** The exact messages the server checks; keep in step with agent/src/recurring.ts. */
+export const ordinal = (n: number) =>
+  `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+export const repeatMessage = (driveId: number, day: number) => `Earmark: open drive #${driveId} again on the ${ordinal(day)} of every month.`;
+export const stopRepeatMessage = (driveId: number) => `Earmark: stop opening drive #${driveId} every month.`;
+export const setRepeat = (driveId: number, day: number, signature: string) =>
+  post<{ ok: true; day: number; nextOn: string }>(`/api/drive/${driveId}/repeat`, { day, signature });
+export const stopRepeat = (driveId: number, signature: string) => post<{ ok: true }>(`/api/drive/${driveId}/repeat/stop`, { signature });
 
 export type Stats = {
   drives: number;

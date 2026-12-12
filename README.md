@@ -60,6 +60,7 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 | Site | <https://earmark.chat>, docs at [/docs](https://earmark.chat/docs), live drive at [/live](https://earmark.chat/live). The original address, earmark-agent.onrender.com, still works |
 | Tokens | 26 Celo stablecoins, every address checked on chain before listing; see [usage](docs/usage.md) |
 | Bill payments | Nigerian electricity and airtime, and airtime in 140+ countries, through [AbaPay](https://agents.abapays.com) over x402, settled in USA₮ or USD₮ |
+| Monthly collections | Rent, a service charge or the electricity opens again on the same day every month: same coin, same locked destination, same shares, a bill priced again each month. From the 🔁 button in Telegram or by signing on the drive page. Earmark opens each month's drive; the group pays it |
 | FX | [Textile FX](https://textilecredit.com) RFQ swaps: USD₮ with cNGN, wARS, wBRL, wCOP, USDC and IDRX, and USA₮ into USD₮ |
 | x402 | Drive #7 paid by an agent with no wallet UI: [settlement](https://celoscan.io/tx/0x5dbe0d9832d96f3b5e943a2de9d9af7e8759555692b5b3ddec48acbe1accb518) by Celo's facilitator, then [forwarded into the drive](https://celoscan.io/tx/0x671113b150af4f151add4b972ab64bfd75244882b2cf147fa66e7e1f565d4379). Client: `pnpm -F @earmark/agent x402:pay <id> <amount>` |
 
