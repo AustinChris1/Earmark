@@ -29,6 +29,7 @@ export const CB = {
   dismiss: "x",
   join: "m:join",
   repeat: (id: number) => `rp:n:${id}`,
+  badge: (id: number) => `bg:${id}`,
   repeatDay: (id: number, day: number) => `rp:d:${id}:${day}`,
   repeatPause: (rid: number) => `rp:p:${rid}`,
   repeatResume: (rid: number) => `rp:r:${rid}`,
@@ -45,7 +46,7 @@ export function driveKeyboard(id: number, opts: { closed?: boolean } = {}) {
     kb.text("Pay my share", CB.pay(id)).text("Who has paid", CB.tally(id)).row();
     kb.text("Split evenly", CB.split(id)).text("Set instalments", CB.planMenu(id)).row();
     kb.text("Nudge everyone", CB.remind(id)).text("Close drive", CB.close(id)).row();
-    kb.text("🔁 Repeat monthly", CB.repeat(id)).row();
+    kb.text("🔁 Repeat monthly", CB.repeat(id)).text("🖼 Website badge", CB.badge(id)).row();
   } else {
     kb.text("Who has paid", CB.tally(id)).row();
   }

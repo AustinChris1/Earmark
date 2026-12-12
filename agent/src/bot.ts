@@ -232,6 +232,23 @@ function repeatLine(r: { day: number; paused: number; label: string; last_period
   return `🔁 <b>${escape(r.label)}</b>, on the ${ordinal(r.day)} of every month, ${state}${note}`;
 }
 
+/** The drive's live badge for a website or README, with both snippets ready to copy. */
+export function badgeText(id: number): string {
+  const code = driveCode(id);
+  const page = `${env.PUBLIC_URL}/d/${code}`;
+  const img = `${env.PUBLIC_URL}/badge/${code}.svg`;
+  return [
+    "🖼 <b>This drive on a website</b>",
+    `A live badge that shows how much is in and links to the pay page. It updates every minute: <a href="${img}">see it</a>.`,
+    "",
+    "HTML:",
+    `<code>${escape(`<a href="${page}"><img src="${img}" width="360" height="76" alt="Pay on Earmark"></a>`)}</code>`,
+    "",
+    "Markdown:",
+    `<code>${escape(`[![Pay on Earmark](${img})](${page})`)}</code>`,
+  ].join("\n");
+}
+
 async function showMonthly(ctx: Context) {
   const rows = await repeatsForChat(chatId(ctx));
   if (!rows.length) {
@@ -1206,6 +1223,10 @@ function registerHandlers(b: Bot) {
     }
 
     if (data.startsWith("rp:")) return onRepeatButton(ctx, data);
+    if (data.startsWith("bg:")) {
+      await ctx.answerCallbackQuery();
+      return ctx.reply(badgeText(Number(data.slice(3))), { ...HTML, link_preview_options: { is_disabled: true } });
+    }
     if (data.startsWith("so:")) return onOrderButton(ctx, data);
 
     if (data === CB.dismiss) {

@@ -202,3 +202,26 @@ export type DriveSummary = {
 
 export const getDrives = () => get<DriveSummary[]>(`/api/drives`);
 export const getConfig = () => get<import("./wallet").Config>(`/api/config`);
+
+// --- Webhooks and the badge ---
+export type HookEvent = "drive.payment" | "drive.filled" | "drive.closed";
+export const HOOK_EVENTS: { key: HookEvent; label: string }[] = [
+  { key: "drive.payment", label: "Each payment" },
+  { key: "drive.filled", label: "Target reached" },
+  { key: "drive.closed", label: "Closed" },
+];
+export type HookSummary = { id: string; host: string; events: HookEvent[]; status: "ok" | "failing" | "disabled" };
+export type HookCreated = { id: string; url: string; events: HookEvent[]; status: string; secret: string };
+export type HookDelivery = { id: string; event: string; status: "pending" | "delivered" | "failed"; attempts: number; code: number | null; error: string | null; at: string };
+
+/** The same text the server checks. Adding names the URL; removing and testing name the hook. */
+export const hookMessage = (driveId: number, url: string) => `Earmark: send drive #${driveId}'s events to ${url}`;
+export const unhookMessage = (driveId: number, hookId: string) => `Earmark: stop sending drive #${driveId}'s events to webhook ${hookId}`;
+export const testHookMessage = (driveId: number, hookId: string) => `Earmark: send a test event for drive #${driveId} to webhook ${hookId}`;
+
+export const getHooks = (driveId: number) => get<{ hooks: HookSummary[] }>(`/api/drive/${driveId}/hooks`);
+export const addHook = (driveId: number, url: string, events: HookEvent[], signature: string) =>
+  post<HookCreated>(`/api/drive/${driveId}/hooks`, { url, events, signature });
+export const removeHook = (hookId: string, signature: string) => post<{ ok: true }>(`/api/hooks/${hookId}/remove`, { signature });
+export const testHook = (hookId: string, signature: string) =>
+  post<{ ok: true; hook: { deliveries: HookDelivery[] } }>(`/api/hooks/${hookId}/test`, { signature });

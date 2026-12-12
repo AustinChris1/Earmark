@@ -13,6 +13,8 @@ import {
   publicHook,
   removeHook,
   signBody,
+  testHookMessage,
+  unhookMessage,
   verifySignature,
 } from "../src/webhooks.js";
 import { badgeSvg } from "../src/hooksApi.js";
@@ -118,8 +120,10 @@ test("a payment queues a signed delivery for each hook that wants it, and only t
   await removeHook("wallet:0xfeed", closed.id);
 });
 
-test("the wallet signs a message that names the drive and the URL", () => {
+test("the wallet signs a message that names the drive and the URL, and later the hook", () => {
   assert.equal(hookMessage(15, URL_A), `Earmark: send drive #15's events to ${URL_A}`);
+  assert.equal(unhookMessage(15, "hk_abc"), "Earmark: stop sending drive #15's events to webhook hk_abc");
+  assert.equal(testHookMessage(15, "hk_abc"), "Earmark: send a test event for drive #15 to webhook hk_abc");
 });
 
 test("the badge escapes the label and shows progress", () => {

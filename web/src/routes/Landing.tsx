@@ -17,14 +17,17 @@ import {
   Bot,
   ChevronDown,
   Code2,
+  FlaskConical,
   Globe2,
   GraduationCap,
   Home,
+  ImageIcon,
   Lock,
   MessagesSquare,
   Repeat,
   Trophy,
   Users,
+  Webhook,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -32,7 +35,9 @@ import { Link } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { FlowDiagram } from "../components/FlowDiagram";
 import { Counter } from "../components/Counter";
-import { getStats, type Stats } from "../lib/api";
+import { ChainMark, ChainStack } from "../components/ChainMark";
+import { getConfig, getStats, type ChainInfo, type Stats } from "../lib/api";
+import { driveCode } from "../lib/driveCode";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -43,6 +48,7 @@ const AWARD_URL = "https://x.com/celo/status/2103473354309337550";
 const OPEN_RAILS_URL = "https://x.com/celo/status/2121241718356140237";
 const SOURCE_URL = "https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae";
 const BOT_URL = "https://t.me/Earmarked_bot";
+const ISSUES_URL = "https://github.com/AustinChris1/Earmark/issues";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 // What a drive can pay, each with the photograph that says it faster than a sentence.
@@ -55,7 +61,7 @@ const BILLS: { img: string; alt: string; icon: LucideIcon; title: string; line: 
 
 const STEPS: { icon: LucideIcon; title: string; line: string }[] = [
   { icon: MessagesSquare, title: "Name the bill", line: "In your group chat, or on the web" },
-  { icon: Users, title: "Everyone pays", line: "From a link, in any Celo wallet" },
+  { icon: Users, title: "Everyone pays", line: "From a link, in the wallet they already use" },
   { icon: Lock, title: "It lands there", line: "At the locked address, and only there" },
 ];
 
@@ -71,14 +77,14 @@ const COINS: { img: string; coin: string; money: string; where: string }[] = [
 ];
 
 const RAILS: { img: string; name: string; what: string }[] = [
-  { img: "/logos/celo.png", name: "Celo", what: "Settles every share" },
+  { img: "/logos/celo.png", name: "Celo", what: "Bills, swaps and x402" },
   { img: "/logos/tether.svg", name: "Tether", what: "USD₮ and USA₮" },
   { img: "/logos/textile.svg", name: "Textile FX", what: "Swaps local money" },
   { img: "/logos/ripio.png", name: "Ripio", what: "Pesos and reais in and out" },
   { img: "/logos/abapay.png", name: "AbaPay", what: "Pays bills over x402" },
-  { img: "/logos/self.png", name: "Self", what: "Checks the agents that pay" },
-  { img: "/logos/altana.svg", name: "Altana", what: "Capped sessions that pay" },
-  { img: "/logos/agentvault.svg", name: "Agent Vault", what: "Pays under card limits" },
+  { img: "/logos/self.png", name: "Self", what: "Vouches for agents that open drives" },
+  { img: "/logos/altana.svg", name: "Altana", what: "Wallets that pay a share monthly" },
+  { img: "/logos/agentvault.svg", name: "Agent Vault", what: "Pays Earmark's own API calls" },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -99,6 +105,14 @@ const FAQ: { q: string; a: string }[] = [
   {
     q: "Can my share pay itself?",
     a: "On a monthly collection, yes. You make a wallet of your own behind a passkey and let Earmark send up to your share each month. Your wallet enforces that cap on chain, not Earmark, and you can stop it from the chat or the page.",
+  },
+  {
+    q: "Which chains does it run on?",
+    a: "Celo, Base, Arbitrum and Polygon, each with its own copy of the contract, verified on Sourcify. You pick the chain when you open a drive, and everyone pays on that chain. Bills, paying in another currency, x402 and shares that pay themselves run on Celo.",
+  },
+  {
+    q: "Can my app hear about payments?",
+    a: "Yes. Add a webhook and Earmark sends a signed POST when a drive is paid, fills or closes. The wallet that opened a drive can add one from the drive's page; an agent adds them over the API or the MCP server. Any website can also show a drive's live progress with one image tag.",
   },
   {
     q: "Can an agent pay, or open a drive?",
@@ -217,6 +231,8 @@ function liveOn(chains: string[] | undefined): string {
 }
 
 function Hero({ chains }: { chains?: string[] }) {
+  const names = chains?.length ? chains : ["Celo"];
+  const marks = names.map((n) => ({ key: n.toLowerCase(), name: n, color: "#888" }));
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -267,7 +283,7 @@ function Hero({ chains }: { chains?: string[] }) {
           {[
             [<Trophy key="t1" className="h-4 w-4" style={{ color: "var(--accent)" }} />, "Best Stablecoin Adoption"],
             [<Trophy key="t2" className="h-4 w-4" style={{ color: "var(--accent)" }} />, "1st, USA₮ with x402"],
-            [<img key="c" src="/logos/celo.png" alt="" className="h-4 w-4 rounded" />, liveOn(chains)],
+            [<ChainStack key="c" chains={marks} size={18} />, liveOn(names)],
           ].map(([icon, label]) => (
             <motion.li
               key={String(label)}
@@ -520,6 +536,70 @@ function EveryMonth() {
   );
 }
 
+/** The coins a chain's drives collect, said the way a person would: three named, the rest counted. */
+function coinsLine(c: ChainInfo): string {
+  const symbols = Object.values(c.tokens ?? {}).map((t) => t.symbol.replace("USDT", "USD₮").replace("USAT", "USA₮"));
+  if (symbols.length <= 3) return symbols.join(", ");
+  return `${symbols.slice(0, 3).join(", ")} and ${symbols.length - 3} more`;
+}
+
+/** Every live chain, its coins, and its contract one click away. */
+function Chains({ chains }: { chains: ChainInfo[] | null }) {
+  if (!chains?.length) return null;
+  const names = chains.map((c) => c.name);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return (
+    <section className="mx-auto max-w-6xl px-5 pb-24">
+      <div className="grid gap-10 md:grid-cols-[0.85fr_1.15fr] md:items-start">
+        <div className="md:sticky md:top-28">
+          <SectionTitle>Same lock, on the chain you use.</SectionTitle>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            Open a drive on {list}. Each chain has its own copy of the contract, verified, with no owner and no withdraw. Everyone pays on the drive's
+            chain, from the wallet they already hold dollars in.
+          </p>
+          <p className="mt-4 max-w-md text-[13px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            Bills, paying in your own money, x402 and shares that pay themselves run on Celo.
+          </p>
+        </div>
+        <ul className="border-t" style={{ borderColor: "var(--line)" }}>
+          {chains.map((c) => (
+            <li key={c.key} className="group grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b py-5" style={{ borderColor: "var(--line)" }}>
+              <span className="transition-transform duration-300 ease-[var(--ease-out)] group-hover:-rotate-6 group-hover:scale-105">
+                <ChainMark chain={c} size={44} />
+              </span>
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-display text-[1.9rem] leading-none">{c.name}</span>
+                  {c.key === "celo" && (
+                    <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>
+                      Bills · swaps · x402
+                    </span>
+                  )}
+                </span>
+                <span className="mt-1.5 block text-[13px]" style={{ color: "var(--text-muted)" }}>
+                  {coinsLine(c)}
+                </span>
+              </span>
+              <a
+                href={`${c.explorer}/address/${c.earmark}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] tabular-nums transition-colors hover:bg-[var(--bg-sunken)]"
+                style={{ color: "var(--text-muted)" }}
+                aria-label={`${c.name} contract on ${c.explorerName}`}
+              >
+                <span className="hidden sm:inline">{short(c.earmark)}</span>
+                <span className="sm:hidden">Contract</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 /** Pick a currency: the card shows it paid in, and landing as the drive's coin. Cycles until touched. */
 function PayInYourMoney() {
   const [active, setActive] = useState(0);
@@ -648,22 +728,21 @@ function PayInYourMoney() {
   );
 }
 
-/** One agent capability: a small live visual, then the words. */
-function AgentCard({ logo, title, line, children, index }: { logo: string; title: string; line: string; children: React.ReactNode; index: number }) {
+/** One thing to build with: a small live visual, then the words. */
+function BuildCard({ icon: Icon, title, line, children, index }: { icon: LucideIcon; title: string; line: string; children: React.ReactNode; index: number }) {
   const still = useReducedMotion();
   return (
     <motion.article
-      className="rounded-[1.5rem] border p-6 md:p-8"
+      className="min-w-0 rounded-[1.5rem] border p-6 md:p-8"
       style={{ borderColor: "var(--line)", background: "var(--bg-raised)" }}
       initial={still ? false : { opacity: 0, y: 60, rotateX: 12 }}
       whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
       viewport={{ once: true, amount: 0.35 }}
       transition={{ duration: 0.8, delay: index * 0.05, ease: EASE }}
-      whileHover={still ? undefined : { y: -4 }}
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white ring-1 ring-black/5">
-          <img src={logo} alt="" className="h-7 w-7 object-contain" />
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "var(--brand)", color: "var(--brand-ink)" }}>
+          <Icon className="h-5 w-5" strokeWidth={2.1} aria-hidden />
         </span>
         <h3 className="font-display text-3xl leading-none">{title}</h3>
       </div>
@@ -675,103 +754,112 @@ function AgentCard({ logo, title, line, children, index }: { logo: string; title
   );
 }
 
-function Stamp({ children, tone, delay }: { children: React.ReactNode; tone: "ok" | "no"; delay: number }) {
-  const still = useReducedMotion();
-  return (
-    <motion.span
-      className="inline-flex items-center rounded-lg border-2 px-3 py-1.5 font-mono text-[13px] font-bold tracking-wide"
-      style={{ borderColor: tone === "ok" ? "var(--accent)" : "var(--danger)", color: tone === "ok" ? "var(--accent)" : "var(--danger)" }}
-      initial={still ? false : { scale: 1.8, opacity: 0, rotate: -8 }}
-      whileInView={{ scale: 1, opacity: 1, rotate: -3 }}
-      viewport={{ once: true, amount: 0.8 }}
-      transition={{ duration: 0.35, delay, ease: [0.5, 0, 0.75, 0] }}
-    >
-      {children}
-    </motion.span>
-  );
-}
+const CODE_BOX = "overflow-x-auto rounded-xl p-4 font-mono text-[12.5px] leading-relaxed";
+const CODE_STYLE = { background: "#141410", color: "#e9e9df" };
 
-function CapBar() {
-  const still = useReducedMotion();
-  return (
-    <div>
-      <div className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-        <span>today</span>
-        <span>cap: 5 USD₮ a day</span>
-      </div>
-      <div className="mt-2 h-3 overflow-hidden rounded-full" style={{ background: "var(--bg-sunken)" }}>
-        <motion.div
-          className="h-full origin-left rounded-full"
-          style={{ background: "var(--brand)" }}
-          initial={still ? false : { scaleX: 0 }}
-          whileInView={{ scaleX: 0.62 }}
-          viewport={{ once: true, amount: 0.8 }}
-          transition={{ duration: 1.2, delay: 0.2, ease: EASE }}
-        />
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {["only USD₮ and USDC contracts", "expires on a date", "revocable"].map((t) => (
-          <span key={t} className="rounded-full border px-2.5 py-1" style={{ borderColor: "var(--line)" }}>
-            {t}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** What is new: agents pay too, with an ID, inside a cap, under card limits. Sticky heading, cards scroll past. */
-function Agents() {
+/** For agents and apps: open drives, hear every payment, show progress anywhere. Sticky heading, cards scroll past. */
+function Build({ featured }: { featured: Stats["featured"] }) {
+  const code = featured ? driveCode(featured.id) : null;
+  const origin = typeof window === "undefined" ? "https://earmark.chat" : window.location.origin;
   return (
     <section className="py-24" style={{ background: "var(--bg-sunken)" }}>
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-[0.9fr_1.1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="md:sticky md:top-28 md:self-start">
-          <h2 className="font-display text-4xl leading-[1.02] tracking-[-0.02em] text-balance md:text-6xl">Agents pay, and open drives.</h2>
+          <h2 className="font-display text-4xl leading-[1.02] tracking-[-0.02em] text-balance md:text-6xl">Agents and apps build on it.</h2>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-            An agent can pay a share or a bill over x402, or open a drive of its own. Earmark checks who it is, and its owner decides how much it may spend.
+            An agent opens drives with one signed request and pays shares over x402. Any app can hear about a payment the moment it lands, or show a
+            drive's progress on its own page.
           </p>
-          <Link
-            to="/agents"
-            className="pressable mt-6 inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"
-            style={{ background: "var(--text)", color: "var(--bg)" }}
-          >
-            <Code2 className="h-4 w-4" aria-hidden /> Earmark for agents
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Link to="/agents" className="pressable inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: "var(--text)", color: "var(--bg)" }}>
+              <Code2 className="h-4 w-4" aria-hidden /> Earmark for builders
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
         </div>
-        <div className="grid gap-5" style={{ perspective: 1200 }}>
-          <AgentCard index={0} logo="/icon.svg" title="Open a drive" line="A Self-verified agent opens a drive or a bill drive with one signed request. Earmark pays the gas, and the destination is locked like any other drive.">
-            <pre className="overflow-x-auto rounded-xl p-4 font-mono text-[12.5px] leading-relaxed" style={{ background: "#141410", color: "#e9e9df" }}>
+        <div className="grid min-w-0 gap-5" style={{ perspective: 1200 }}>
+          <BuildCard index={0} icon={Code2} title="Open a drive" line="A Self-verified agent opens a drive or a bill drive on the chain it names. Earmark pays the gas, and the destination is locked like any other drive.">
+            <pre className={CODE_BOX} style={CODE_STYLE}>
               <code>{`POST /api/agent/drives
-{ "coin": "USDT", "amount": "120",
-  "destination": "0x5a1c…9e04",
-  "label": "Team dinner, 14 Feb" }`}</code>
+{ "chain": "base", "coin": "USDC",
+  "amount": "120", "label": "Team dinner",
+  "destination": "0x5a1c…9e04" }`}</code>
             </pre>
-          </AgentCard>
-          <AgentCard index={1} logo="/logos/self.png" title="Self Agent ID" line="An agent with no Self Agent ID gets no price. A signed payment is checked on Celo before Earmark takes the money.">
-            <div className="flex flex-wrap items-center gap-3">
-              <Stamp tone="no" delay={0.2}>
-                401 · no ID, no price
-              </Stamp>
-              <Stamp tone="ok" delay={0.55}>
-                ✓ verified agent · paid
-              </Stamp>
-            </div>
-          </AgentCard>
-          <AgentCard index={2} logo="/logos/altana.svg" title="Altana" line="A session granted once pays without signing each time, but only inside a daily cap, only to the contracts it allows, and only until it expires.">
-            <CapBar />
-          </AgentCard>
-          <AgentCard index={3} logo="/logos/agentvault.svg" title="Agent Vault" line="Earmark's paid calls on buy come out of an Agent Vault wallet, under the limits on the owner's card. Earmark never holds that key.">
-            <div className="flex flex-wrap items-center gap-3">
-              <Stamp tone="ok" delay={0.2}>
-                PAID · $0.01 node read
-              </Stamp>
-              <Stamp tone="no" delay={0.55}>
-                DECLINED · over the limit
-              </Stamp>
-            </div>
-          </AgentCard>
+          </BuildCard>
+          <BuildCard index={1} icon={Webhook} title="Hear every payment" line="Earmark sends a signed POST when a drive is paid, fills or closes, and retries for hours if your server is down. Check the signature with the secret only you were shown.">
+            <pre className={CODE_BOX} style={CODE_STYLE}>
+              <code>{`earmark-event: drive.payment
+earmark-signature: t=1765540800,v1=5f2c…
+{ "type": "drive.payment",
+  "drive": { "code": "4UJgqE", "chain": "celo" },
+  "payment": { "name": "Ada", "amount": "200" } }`}</code>
+            </pre>
+          </BuildCard>
+          <BuildCard index={2} icon={ImageIcon} title="Show it anywhere" line="One image tag puts a drive's live progress on a website, a README or a newsletter, linked to the page where people pay.">
+            {code ? (
+              <div className="grid gap-3">
+                <a href={`/d/${code}`} className="block w-fit max-w-full rounded-[14px]">
+                  <img src={`/badge/${code}.svg`} alt={`${featured?.label}: progress on Earmark`} width={360} height={76} className="h-auto max-w-full" />
+                </a>
+                <pre className={CODE_BOX} style={CODE_STYLE}>
+                  <code>{`<a href="${origin}/d/${code}">
+  <img src="${origin}/badge/${code}.svg">
+</a>`}</code>
+                </pre>
+              </div>
+            ) : (
+              <pre className={CODE_BOX} style={CODE_STYLE}>
+                <code>{`<img src="${origin}/badge/<code>.svg">`}</code>
+              </pre>
+            )}
+          </BuildCard>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** Earmark is new: say so, and ask the three kinds of people who could use it today. */
+function FirstGroups() {
+  const asks: { icon: LucideIcon; who: string; line: string; cta: string; href: string; external?: boolean }[] = [
+    { icon: Users, who: "A group with a real bill", line: "Rent, dues, a gift, school fees. Open one drive and tell us where it felt slow.", cta: "Start in Telegram", href: BOT_URL, external: true },
+    { icon: Bot, who: "An agent builder", line: "Open drives from your agent, pay over x402, or listen with a webhook.", cta: "Read the agent docs", href: "/agents" },
+    { icon: FlaskConical, who: "Anyone who finds a rough edge", line: "Something confusing, slow or broken? Tell us on GitHub, where the fixes ship.", cta: "Open an issue", href: ISSUES_URL, external: true },
+  ];
+  return (
+    <section className="mx-auto max-w-6xl px-5 pt-24">
+      <div className="grid gap-10 md:grid-cols-[0.85fr_1.15fr]">
+        <div>
+          <SectionTitle>Be one of the first groups.</SectionTitle>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            Earmark is new, and most drives so far are friends trying it. We are looking for people who will use it for something real, and tell us
+            what got in the way.
+          </p>
+        </div>
+        <ul className="border-t" style={{ borderColor: "var(--line)" }}>
+          {asks.map(({ icon: Icon, who, line, cta, href, external }) => (
+            <li key={who} className="grid gap-4 border-b py-6 sm:grid-cols-[auto_1fr_auto] sm:items-center" style={{ borderColor: "var(--line)" }}>
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+                <Icon className="h-5 w-5" aria-hidden />
+              </span>
+              <span>
+                <span className="block text-[17px] font-semibold">{who}</span>
+                <span className="mt-1 block text-[14px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                  {line}
+                </span>
+              </span>
+              <a
+                href={href}
+                {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+                className="pressable inline-flex w-fit items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-[var(--bg-sunken)]"
+                style={{ borderColor: "var(--line)" }}
+              >
+                {cta}
+                {external ? <ArrowUpRight className="h-3.5 w-3.5" aria-hidden /> : <ArrowRight className="h-3.5 w-3.5" aria-hidden />}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -845,7 +933,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
-function Closing({ stats, contract }: { stats: Stats | null; contract: string }) {
+function Closing({ stats, contract, chains }: { stats: Stats | null; contract: string; chains: ChainInfo[] | null }) {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 35%"] });
@@ -877,7 +965,9 @@ function Closing({ stats, contract }: { stats: Stats | null; contract: string })
             variants={{ show: { transition: { staggerChildren: 0.07 } } }}
           >
             {[
-              { href: `https://celoscan.io/address/${contract}`, label: "Contract", value: short(contract) },
+              chains && chains.length > 1
+                ? { href: "/docs/architecture", label: "Contracts", value: `${chains.length} chains, no owner` }
+                : { href: `https://celoscan.io/address/${contract}`, label: "Contract", value: short(contract) },
               { href: SOURCE_URL, label: "Source", value: "Verified, exact match" },
               { href: `https://8004scan.io/agents/celo/${AGENT_ID}`, label: "Agent identity", value: `ERC-8004 #${AGENT_ID}` },
               { href: AWARD_URL, label: "Agents at Work", value: "Best Stablecoin Adoption" },
@@ -925,10 +1015,14 @@ function SectionTitle({ children, className = "" }: { children: React.ReactNode;
 
 export function Landing() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [chains, setChains] = useState<ChainInfo[] | null>(null);
   const contract = stats?.earmark ?? CONTRACT;
 
   useEffect(() => {
     getStats().then(setStats).catch(() => setStats(null));
+    getConfig()
+      .then((c) => setChains(c.chains?.length ? c.chains : null))
+      .catch(() => setChains(null));
   }, []);
   // Images and fonts change the page's height after load; pinned sections must measure again.
   useEffect(() => {
@@ -960,10 +1054,12 @@ export function Landing() {
         </section>
 
         <Steps />
+        <Chains chains={chains} />
         <EveryMonth />
         <PayInYourMoney />
-        <Agents />
+        <Build featured={stats?.featured ?? null} />
         <Rails />
+        <FirstGroups />
 
         {/* Questions people ask before they send money */}
         <section id="faq" className="mx-auto grid max-w-6xl gap-10 px-5 py-24 md:grid-cols-[1fr_1.4fr]">
@@ -980,7 +1076,7 @@ export function Landing() {
           </div>
         </section>
 
-        <Closing stats={stats} contract={contract} />
+        <Closing stats={stats} contract={contract} chains={chains} />
       </main>
     </Shell>
   );

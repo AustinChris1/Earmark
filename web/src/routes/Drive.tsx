@@ -40,6 +40,7 @@ import { CoinMark, CoinPicker } from "../components/CoinPicker";
 import { Shell } from "../components/Shell";
 import { PayQr } from "../components/PayQr";
 import { RepeatPanel } from "../components/RepeatPanel";
+import { SharePanel } from "../components/SharePanel";
 import { ensureChain, viemChain } from "../lib/wallet";
 import { ChainMark } from "../components/ChainMark";
 import { coinName, getBillReceipt, getDrive, type BillReceipt, type ChainInfo, type Drive } from "../lib/api";
@@ -985,6 +986,7 @@ export function DrivePage() {
                 </ul>
               </div>
             )}
+            {chain && <SharePanel drive={drive} chain={chain} />}
           </motion.div>
         )}
       </main>

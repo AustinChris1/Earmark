@@ -108,8 +108,9 @@ export function verifySignature(secret: string, body: string, header: string, to
 // --- Who owns a hook -------------------------------------------------------------------------------
 
 export const hookMessage = (driveId: number, url: string) => `Earmark: send drive #${driveId}'s events to ${url}`;
-export const unhookMessage = (driveId: number, url: string) => `Earmark: stop sending drive #${driveId}'s events to ${url}`;
-export const testHookMessage = (driveId: number, url: string) => `Earmark: send a test event for drive #${driveId} to ${url}`;
+/** Remove and test name the hook by id: the drive page shows only a hook's host, never its full URL. */
+export const unhookMessage = (driveId: number, hookId: string) => `Earmark: stop sending drive #${driveId}'s events to webhook ${hookId}`;
+export const testHookMessage = (driveId: number, hookId: string) => `Earmark: send a test event for drive #${driveId} to webhook ${hookId}`;
 
 /** The wallet that opened the drive, proven by a signature over `message`. Returns the owner key. */
 export async function walletOwner(driveId: number, message: string, signature: unknown): Promise<string> {

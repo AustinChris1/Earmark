@@ -116,7 +116,7 @@ export function mountHooks(app: Express) {
     try {
       const h = await getHook(String(req.params.id));
       if (!h || h.drive_id === null) throw Object.assign(new Error("No such webhook."), { status: 404 });
-      const owner = await walletOwner(h.drive_id, unhookMessage(h.drive_id, h.url), (req.body ?? {}).signature);
+      const owner = await walletOwner(h.drive_id, unhookMessage(h.drive_id, h.id), (req.body ?? {}).signature);
       await removeHook(owner, h.id);
       res.json({ ok: true });
     } catch (e) {
@@ -128,7 +128,7 @@ export function mountHooks(app: Express) {
     try {
       const h = await getHook(String(req.params.id));
       if (!h || h.drive_id === null) throw Object.assign(new Error("No such webhook."), { status: 404 });
-      const owner = await walletOwner(h.drive_id, testHookMessage(h.drive_id, h.url), (req.body ?? {}).signature);
+      const owner = await walletOwner(h.drive_id, testHookMessage(h.drive_id, h.id), (req.body ?? {}).signature);
       if (owner !== h.owner) throw Object.assign(new Error("No such webhook."), { status: 404 });
       await sendTest(h, h.drive_id);
       res.json({ ok: true, hook: await withDeliveries(h) });
