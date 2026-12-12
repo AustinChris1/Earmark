@@ -108,7 +108,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which chains does it run on?",
-    a: "Celo, Base, Arbitrum and Polygon, each with its own copy of the contract, verified on Sourcify. You pick the chain when you open a drive, and everyone pays on that chain. Bills, paying in another currency, x402 and shares that pay themselves run on Celo.",
+    a: "Celo, Base, Arbitrum, Polygon and Optimism, each with its own copy of the contract, verified on Sourcify. You pick the chain when you open a drive, and everyone pays on that chain. Bills, paying in another currency, x402 and shares that pay themselves run on Celo.",
   },
   {
     q: "Can my app hear about payments?",
@@ -224,10 +224,12 @@ function Tilt({ children, className = "", style }: { children: React.ReactNode; 
   );
 }
 
-/** "Live on Celo", or "Live on Celo and Base" once a second contract is live. */
+/** "Live on Celo", "Live on Celo and Base", then "Live on Celo + 4 chains": the logos beside it name them. */
 function liveOn(chains: string[] | undefined): string {
   const names = chains?.length ? chains : ["Celo"];
-  return `Live on ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`}`;
+  if (names.length === 1) return `Live on ${names[0]}`;
+  if (names.length === 2) return `Live on ${names[0]} and ${names[1]}`;
+  return `Live on ${names[0]} + ${names.length - 1} chains`;
 }
 
 function Hero({ chains }: { chains?: string[] }) {

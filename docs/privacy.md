@@ -5,7 +5,7 @@ Plain words, matching what the code does. Last updated 28 November 2026.
 ## The short version
 
 - Earmark keeps what it needs to run a drive in a group, and nothing about you that it does not use.
-- **Anything on chain is public and permanent,** on Celo, Base, Arbitrum and Polygon alike. That includes drive labels, amounts, wallet addresses, and the note attached to a payment made from a pay link.
+- **Anything on chain is public and permanent,** on every chain Earmark runs on alike. That includes drive labels, amounts, wallet addresses, and the note attached to a payment made from a pay link.
 - No ads, no analytics, no cookies. The website remembers one thing in your browser: light or dark mode.
 
 ## What is public on the chain

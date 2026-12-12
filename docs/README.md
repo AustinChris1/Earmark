@@ -8,14 +8,14 @@ A group chat collects money for one named bill, and the money can only go where 
 
 | | A wallet drive | A bill drive |
 |---|---|---|
-| **For** | Rent, school fees, a vendor, anyone with a wallet on Celo, Base, Arbitrum or Polygon | Nigerian electricity, Nigerian airtime, a phone top-up in 140+ countries |
+| **For** | Rent, school fees, a vendor, anyone with a wallet on Celo, Base, Arbitrum, Polygon or Optimism | Nigerian electricity, Nigerian airtime, a phone top-up in 140+ countries |
 | **Pays** | The address the group locked | The provider, through AbaPay |
 | **Who holds the money** | Nobody. Each share goes from the payer to the address in one transaction | Earmark's wallet, until the drive is full and the bill is paid |
 | **If it goes wrong** | The address is permanent; check it before you pay | Unused money comes back. An unpaid bill comes back in full |
 
 ## On the chain you use
 
-A drive runs on Celo, Base, Arbitrum or Polygon, picked when it opens, and everyone pays on that chain. Each chain has its own copy of the contract, verified, with no owner and no withdraw. Celo has every coin, bills and paying in another currency; elsewhere a drive collects dollars and pays the locked wallet directly.
+A drive runs on Celo, Base, Arbitrum, Polygon or Optimism, picked when it opens, and everyone pays on that chain. Each chain has its own copy of the contract, verified, with no owner and no withdraw. Celo has every coin, bills and paying in another currency; elsewhere a drive collects dollars and pays the locked wallet directly.
 
 ## Every month
 

@@ -49,9 +49,9 @@ Where Textile has no direct route, Earmark goes through USD₮: Argentine pesos 
 | USA₮ | USD₮, USDC, cNGN, wARS, wBRL, wCOP, IDRX |
 | Anything else | That coin only |
 
-## On four chains
+## On five chains
 
-A drive lives on one chain: Celo, Base, Arbitrum or Polygon, picked when it opens. Each chain has its own copy of the contract, and everyone pays on the drive's chain, so the transfer is still payer to destination in one transaction. Celo carries every coin, bills, swaps and x402; on Base, Arbitrum and Polygon a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and the rest of this page's Celo-only steps say so when asked.
+A drive lives on one chain: Celo, Base, Arbitrum, Polygon or Optimism, picked when it opens. Each chain has its own copy of the contract, and everyone pays on the drive's chain, so the transfer is still payer to destination in one transaction. Celo carries every coin, bills, swaps and x402; on the other four a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and the rest of this page's Celo-only steps say so when asked.
 
 ## Every month, and shares that pay themselves
 

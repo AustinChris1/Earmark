@@ -81,7 +81,7 @@ const TOOLS: { name: string; does: string; needs: string | null }[] = [
   { name: "get_drive", does: "Coin, locked destination, target, raised, every payment, and any bill or monthly repeat behind it.", needs: null },
   { name: "bill_options", does: "Nigerian electricity and airtime, and phone top-ups in 140+ countries.", needs: null },
   { name: "quote_bill", does: "AbaPay's live price for a bill and the target a drive would need. Nothing is paid.", needs: null },
-  { name: "open_drive", does: "A drive locked to one wallet, on Celo, Base, Arbitrum or Polygon. Earmark pays the gas.", needs: "SELF_AGENT_KEY" },
+  { name: "open_drive", does: "A drive locked to one wallet, on Celo, Base, Arbitrum, Polygon or Optimism. Earmark pays the gas.", needs: "SELF_AGENT_KEY" },
   { name: "open_bill_drive", does: "A drive for a bill. When it fills, Earmark pays the provider and refunds what is unused.", needs: "SELF_AGENT_KEY" },
   { name: "pay_drive", does: "Pays a Celo drive over x402. Real money, from the payer wallet, no gas needed.", needs: "X402_PAYER_KEY" },
   { name: "add_webhook", does: "A signed POST to your URL when a drive is paid, fills or closes. One drive, or every drive the agent opens.", needs: "SELF_AGENT_KEY" },
@@ -467,7 +467,7 @@ export function AgentsPage() {
               Let your agent <span className="highlight px-1.5">collect</span> from a group.
             </h1>
             <p className="mt-6 max-w-[34rem] text-[17px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-              Rent, a group gift, a shared order, a bill. Your agent opens a drive on Celo, Base, Arbitrum or Polygon, people pay from Telegram, a browser
+              Rent, a group gift, a shared order, a bill. Your agent opens a drive on Celo or one of four other chains, people pay from Telegram, a browser
               or their own agents, and the money can only reach the destination locked when it opened. A webhook tells you the moment each share lands.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">

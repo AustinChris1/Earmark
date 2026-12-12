@@ -61,7 +61,7 @@ Lock the collection to the hospital's wallet. People who have never met the orga
 
 Someone wants to help but has no local bank account and no interest in a new app.
 
-They open the link, pay from the wallet they already have, on Celo, Base, Arbitrum or Polygon, in whatever they hold, and that is the whole interaction. No Telegram, no account, no app.
+They open the link, pay from the wallet they already have, on Celo or one of four other chains, in whatever they hold, and that is the whole interaction. No Telegram, no account, no app.
 
 ## 10. An agent paying on someone's behalf
 

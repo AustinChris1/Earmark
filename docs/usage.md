@@ -6,7 +6,7 @@ Add [@Earmarked_bot](https://t.me/Earmarked_bot) to the group and send `/menu`. 
 
 | Button | What happens |
 |---|---|
-| ➕ **New drive** | Pick the network (Celo, Base, Arbitrum or Polygon), the coin, reply with the amount, paste the wallet it pays, name it, confirm |
+| ➕ **New drive** | Pick the network (Celo, Base, Arbitrum, Polygon or Optimism), the coin, reply with the amount, paste the wallet it pays, name it, confirm |
 | ⚡ **Pay a Nigerian Bill** | Electricity or airtime, the provider, the meter or phone number, a preset amount, the coin, confirm |
 | 🌍 **Airtime abroad** | The country, the network, the number with its country code, a top-up, the coin, confirm |
 | ➗ **Split evenly** | Divides the drive between everyone the bot has seen in the group. Anyone missed taps **Count me in** |
@@ -39,7 +39,7 @@ No Telegram is needed for any of it.
 3. Confirm in your wallet. Paying in the drive's own coin takes two approvals the first time; paying in another coin is one transfer to Earmark, which swaps and pays.
 4. The chat announces it, with a receipt on the drive's own explorer: Celoscan, Basescan, Arbiscan or Polygonscan.
 
-Wallets that work: MetaMask, Rabby, Coinbase Wallet, Valora, MiniPay's browser, or any wallet with a browser. A drive on Base, Arbitrum or Polygon says so at the top of its page, and your wallet is asked to switch to that network; you need a little of that network's gas coin (ETH, or POL on Polygon). MiniPay is Celo only.
+Wallets that work: MetaMask, Rabby, Coinbase Wallet, Valora, MiniPay's browser, or any wallet with a browser. A drive on Base, Arbitrum, Polygon or Optimism says so at the top of its page, and your wallet is asked to switch to that network; you need a little of that network's gas coin (ETH, or POL on Polygon). MiniPay is Celo only.
 
 ## Which coin to collect
 

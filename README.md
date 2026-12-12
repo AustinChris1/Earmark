@@ -4,7 +4,7 @@
 
 **A group chat collects money for one bill, and the money can only go to the wallet the group locked in.**
 
-Live on Celo, Base, Arbitrum and Polygon. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, an AI agent can open a drive or settle a share, and any app can hear about each payment the moment it lands.
+Live on Celo and four more chains: Base, Arbitrum, Polygon and Optimism. The destination can be a wallet, or a bill with no wallet at all: a phone top-up or a meter, which the agent pays itself. Everyone chips in whatever currency they hold, an AI agent can open a drive or settle a share, and any app can hear about each payment the moment it lands.
 
 ![Earmark: money that carries its destination](docs/images/r-hero.jpg)
 
@@ -25,7 +25,7 @@ If the school does not have a wallet, Earmark cannot pay it. It pays wallet addr
 
 **Pay in your own money.** A relative in Buenos Aires, São Paulo or Bogotá pays in Argentine pesos (wARS), reais (wBRL) or Colombian pesos (wCOP), someone in Lagos in naira (cNGN), someone holding rupiah in IDRX, anyone else in USD₮, USDC or USA₮. Earmark swaps it on [Textile FX](https://textilecredit.com) into the coin the drive collects, and returns whatever the swap did not use. No Argentine pesos on chain yet? The pay page links straight into [Ripio](https://ramp.ripio.com) to buy them.
 
-**On the chain you use.** A drive runs on Celo, Base, Arbitrum or Polygon, picked when it opens. Each chain has its own copy of the contract, verified on Sourcify. Celo carries every coin, bills and swaps; elsewhere a drive collects dollars and pays the locked wallet directly.
+**On the chain you use.** A drive runs on Celo, Base, Arbitrum, Polygon or Optimism, picked when it opens. Each chain has its own copy of the contract, verified on Sourcify. Celo carries every coin, bills and swaps; elsewhere a drive collects dollars and pays the locked wallet directly.
 
 **Every month, on its own.** Rent or a service charge opens again on the same day each month with the same destination and shares, and a member can let their own wallet pay their share up to a cap the wallet enforces.
 
@@ -62,11 +62,11 @@ No Telegram? All of it, bill drives included, works from the browser at <https:/
 | Agents at Work | [Best Stablecoin Adoption](https://x.com/celo/status/2103473354309337550), September 2026 |
 | Open Rails | [1st place, USA₮ with x402](https://x.com/celo/status/2121241718356140237), $750, November 2026 |
 | Contract, Celo | [`0x93316de31b4f891c56cf3b65a3f96aa6b04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae), [verified on Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae) |
-| Contracts, Base, Arbitrum, Polygon | [`0x543c254d866325d731bd16f9e74720e70db1402e`](https://basescan.org/address/0x543c254d866325d731bd16f9e74720e70db1402e) on all three, deployed 12 December 2026, exact match on Sourcify for [Base](https://repo.sourcify.dev/8453/0x543c254d866325d731bd16f9e74720e70db1402e), [Arbitrum](https://repo.sourcify.dev/42161/0x543c254d866325d731bd16f9e74720e70db1402e) and [Polygon](https://repo.sourcify.dev/137/0x543c254d866325d731bd16f9e74720e70db1402e) |
+| Contracts, Base, Arbitrum, Polygon, Optimism | [`0x543c254d866325d731bd16f9e74720e70db1402e`](https://basescan.org/address/0x543c254d866325d731bd16f9e74720e70db1402e) on all four, deployed 12 December 2026, exact match on Sourcify for [Base](https://repo.sourcify.dev/8453/0x543c254d866325d731bd16f9e74720e70db1402e), [Arbitrum](https://repo.sourcify.dev/42161/0x543c254d866325d731bd16f9e74720e70db1402e), [Polygon](https://repo.sourcify.dev/137/0x543c254d866325d731bd16f9e74720e70db1402e) and [Optimism](https://repo.sourcify.dev/10/0x543c254d866325d731bd16f9e74720e70db1402e) |
 | Agent identity | [ERC-8004 agent 9806](https://8004scan.io/agents/celo/9806) |
 | Bot | [@Earmarked_bot](https://t.me/Earmarked_bot) |
 | Site | <https://earmark.chat>, docs at [/docs](https://earmark.chat/docs), live drive at [/live](https://earmark.chat/live). The original address, earmark-agent.onrender.com, still works |
-| Tokens | 26 stablecoins on Celo; USDC on Base; USDC and USD₮0 on Arbitrum and Polygon. Every address checked on chain before listing; see [usage](docs/usage.md) |
+| Tokens | 26 stablecoins on Celo; USDC on Base and Optimism; USDC and USD₮0 on Arbitrum and Polygon. Every address checked on chain before listing; see [usage](docs/usage.md) |
 | Bill payments | Nigerian electricity and airtime, and airtime in 140+ countries, through [AbaPay](https://agents.abapays.com) over x402, settled in USA₮ or USD₮ |
 | Monthly collections | Rent, a service charge or the electricity opens again on the same day every month: same coin, same locked destination, same shares, a bill priced again each month. From the 🔁 button in Telegram or by signing on the drive page. Earmark opens each month's drive; the group pays it |
 | Shares that pay themselves | Switched on 12 December 2026: a member of a monthly collection grants a capped key from their own Altana wallet. No member has run one on mainnet yet |
@@ -236,7 +236,7 @@ That is the whole trust story: the destination is fixed before the first naira a
 
 One assumption: the Celo contract's `contribute` counts the amount sent, so a drive's coin must not take a fee on transfer. Every coin Earmark offers is fee-free on Celo (USD₮ and USDC have no fee function on chain), and the agent only opens drives in the stablecoins listed below. A drive someone opens by hand in a fee-charging token would close short of its target. Found by an outside audit, rated informational. `Earmark.sol` now checks what actually arrived and refuses a payment that came up short; every new deployment carries that check, while the Celo contract (deployed from commit `1543987`) stays as it is, since nobody can change it.
 
-**More than one chain.** Earmark is live on Celo, Base, Arbitrum and Polygon (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on all three new chains, verified on Sourcify), and Optimism is written in, waiting for its deploy. Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
+**More than one chain.** Earmark is live on Celo, Base, Arbitrum, Polygon and Optimism (contract `0x543c254d866325d731bd16f9e74720e70db1402e` on all four new chains, verified on Sourcify). Each chain owns a block of drive numbers, so codes and links say which chain a drive is on. Off Celo a drive collects dollars and pays the locked wallet directly; bills, swaps, x402 and standing orders stay on Celo. Details in [Architecture](docs/architecture.md#more-than-one-chain).
 
 ### Repo layout
 

@@ -9,7 +9,7 @@ Use [Earmark](https://earmark.chat) from Claude, Cursor or any MCP client. An Ea
 | `get_drive` | Read a drive: coin, locked destination, target, raised, payments, any bill or monthly repeat | nothing |
 | `bill_options` | Nigerian electricity and airtime providers, and phone top-ups in 140+ countries | nothing |
 | `quote_bill` | AbaPay's live price for a bill and the drive target. Nothing is paid | nothing |
-| `open_drive` | Open a drive locked to a wallet, on Celo (default), Base, Arbitrum or Polygon. Earmark pays the gas | `SELF_AGENT_KEY` |
+| `open_drive` | Open a drive locked to a wallet, on Celo (default), Base, Arbitrum, Polygon or Optimism. Earmark pays the gas | `SELF_AGENT_KEY` |
 | `open_bill_drive` | Open a drive for a bill. When it is full, Earmark pays the bill and refunds anything unused | `SELF_AGENT_KEY` |
 | `pay_drive` | Pay into a Celo drive over x402. Spends real money from the payer wallet | `X402_PAYER_KEY` |
 | `add_webhook` | Get a signed POST when a drive is paid, fills or closes; for one drive or every drive the agent opens | `SELF_AGENT_KEY` |

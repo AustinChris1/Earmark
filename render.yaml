@@ -51,6 +51,10 @@ services:
         value: "0x543c254d866325d731bd16f9e74720e70db1402e"
       - key: START_BLOCK_POLYGON
         value: "98910014"
+      - key: EARMARK_ADDRESS_OPTIMISM
+        value: "0x543c254d866325d731bd16f9e74720e70db1402e"
+      - key: START_BLOCK_OPTIMISM
+        value: "160737617"
       - key: ERC8004_AGENT_ID
         value: "9806"
       # Set these in the Render dashboard; never commit them.

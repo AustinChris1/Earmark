@@ -147,7 +147,7 @@ Every drive page has **Copy HTML** and **Copy Markdown**, and in Telegram the dr
 | Arbitrum | USDC, USD₮0 | `0x543c254d866325d731bd16f9e74720e70db1402e` |
 | Polygon | USDC, USD₮0 | `0x543c254d866325d731bd16f9e74720e70db1402e` |
 
-Each is verified on Sourcify. A drive's number says which chain it is on, so the same `code` works everywhere in the API. Bills, paying in another coin, x402 and standing orders are on Celo; asking for one of them on another chain gets a refusal that says so. Optimism is written in and switches on when its contract is deployed.
+Each is verified on Sourcify. A drive's number says which chain it is on, so the same `code` works everywhere in the API. Bills, paying in another coin, x402 and standing orders are on Celo; asking for one of them on another chain gets a refusal that says so.
 
 ## Limits, all at once
 
