@@ -13,6 +13,8 @@ const config: HardhatUserConfig = {
   // The agent's key deploys on every chain, so Earmark has the same address book everywhere.
   // Gas on each chain is paid in that chain's own coin: CELO, or ETH on Base and Arbitrum, or POL.
   networks: {
+    // HARDHAT_CHAIN_ID lets a local node stand in for another chain (8453 for Base) in end to end tests.
+    hardhat: { chainId: Number(process.env.HARDHAT_CHAIN_ID ?? 31337) },
     celo: {
       url: process.env.CELO_RPC_URL ?? "https://forno.celo.org",
       chainId: 42220,

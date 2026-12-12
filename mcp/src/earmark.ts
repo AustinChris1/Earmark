@@ -72,7 +72,7 @@ export class Earmark {
     return this.get("/api/bills/quote", { ...a });
   }
 
-  openDrive(a: { coin: string; destination: string; amount: string; label: string }) {
+  openDrive(a: { coin: string; destination: string; amount: string; label: string; chain?: string }) {
     return this.signedPost("/api/agent/drives", a);
   }
 

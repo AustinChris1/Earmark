@@ -1,6 +1,6 @@
 {
   "name": "earmark-chat-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for Earmark (earmark.chat): read, open and pay group payment drives on Celo whose destination is locked on chain.",
   "mcpName": "io.github.AustinChris1/earmark",
   "type": "module",

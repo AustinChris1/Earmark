@@ -85,8 +85,9 @@ server.registerTool(
   {
     title: "Open a drive",
     description:
-      "Open a drive whose money can only go to one wallet, locked on chain now and never changeable. Earmark pays the gas. Needs SELF_AGENT_KEY (a registered Self agent); limited to a few drives per agent per day. Returns the drive's page and pay link to share.",
+      "Open a drive whose money can only go to one wallet, locked on chain now and never changeable. Earmark pays the gas. Needs SELF_AGENT_KEY (a registered Self agent); limited to a few drives per agent per day. Returns the drive's page and pay link to share. On Celo by default; Base and Arbitrum take USDC (and USDT on Arbitrum), and their drives are paid from a wallet on the drive page rather than over x402.",
     inputSchema: {
+      chain: z.string().optional().describe("Which chain: celo (default), base or arbitrum"),
       coin: z.string().describe("Coin symbol, like USDT, USDC or USAT"),
       destination: z.string().regex(/^0x[0-9a-fA-F]{40}$/).describe("The wallet every payment goes to"),
       amount: z.string().describe("Target, in the coin, like 25"),

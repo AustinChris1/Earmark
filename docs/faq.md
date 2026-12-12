@@ -32,7 +32,7 @@ Any Celo wallet with a browser or a connect button: MetaMask, Rabby, Valora and 
 
 ## Which chains does Earmark run on?
 
-Celo, today. The code also runs on Base, Arbitrum and Polygon, and each one switches on when its contract is deployed. When there is more than one, opening a drive asks which network it should run on, and everyone pays on that network. Celo is the only one with every coin, bills and paying in another currency; elsewhere a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. MiniPay works on Celo only, so a drive on another network is paid from MetaMask, Coinbase Wallet or another wallet that has it.
+Celo, Base and Arbitrum. Polygon is written in and switches on when its contract is deployed. Opening a drive asks which network it should run on, and everyone pays on that network. Celo is the only one with every coin, bills and paying in another currency; elsewhere a drive collects dollars (USDC, and USD₮ on Arbitrum and Polygon) and pays the locked wallet directly. MiniPay works on Celo only, so a drive on another network is paid from MetaMask, Coinbase Wallet or another wallet that has it.
 
 ## Can a group pay on a date?
 

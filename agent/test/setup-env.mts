@@ -10,6 +10,8 @@ process.env.DATABASE_URL = `file:${FILE}`;
 process.env.DATABASE_AUTH_TOKEN = "";
 process.env.AGENT_PRIVATE_KEY ??= "0x0000000000000000000000000000000000000000000000000000000000000001";
 process.env.EARMARK_ADDRESS ??= "";
+// Base and Arbitrum are deployed, and a local .env may name them. Tests set them when they need them.
+for (const key of ["BASE", "ARBITRUM", "POLYGON"]) process.env[`EARMARK_ADDRESS_${key}`] = "";
 
 function clean() {
   for (const suffix of SUFFIXES) {

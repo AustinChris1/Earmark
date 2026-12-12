@@ -32,7 +32,16 @@ The contract on Celo was deployed from `Earmark.sol` at commit `1543987`. Later 
 
 ## More than one chain
 
-Earmark can run on several EVM chains at once: Celo, Base, Arbitrum and Polygon are written in. A chain goes live when its contract address is set (`EARMARK_ADDRESS` for Celo, `EARMARK_ADDRESS_BASE` and so on for the rest). Until then nothing reads it and no picker shows it. Today only Celo is live.
+Earmark can run on several EVM chains at once: Celo, Base, Arbitrum and Polygon are written in. A chain goes live when its contract address is set (`EARMARK_ADDRESS` for Celo, `EARMARK_ADDRESS_BASE` and so on for the rest). Until then nothing reads it and no picker shows it.
+
+| Chain | Contract | Source |
+|---|---|---|
+| Celo | [`0x93316de3…04192ae`](https://celoscan.io/address/0x93316de31b4f891c56cf3b65a3f96aa6b04192ae) | [Sourcify](https://repo.sourcify.dev/42220/0x93316DE31b4f891C56cf3b65A3f96AA6b04192Ae), commit `1543987` |
+| Base | [`0x543c254d…db1402e`](https://basescan.org/address/0x543c254d866325d731bd16f9e74720e70db1402e) | [Sourcify, exact match](https://repo.sourcify.dev/8453/0x543c254d866325d731bd16f9e74720e70db1402e) |
+| Arbitrum | [`0x543c254d…db1402e`](https://arbiscan.io/address/0x543c254d866325d731bd16f9e74720e70db1402e) | [Sourcify, exact match](https://repo.sourcify.dev/42161/0x543c254d866325d731bd16f9e74720e70db1402e) |
+| Polygon | not deployed yet | |
+
+Base and Arbitrum share an address because the agent's key deployed both as its first transaction there.
 
 - **One number per drive, everywhere.** Each contract numbers its own drives 1, 2, 3. Earmark gives every chain a block of 2²⁸ numbers: Celo has the first, so its drive 15 is still drive 15, and Base's drive 15 is 268,435,471. Every table, link and code keeps using one number, and a drive code (32 bits) says which chain it is on with no new format. `agent/src/chains.ts` holds the list and the arithmetic; the website has the same in `web/src/lib/api.ts`.
 - **A watcher per chain**, each with its own last-seen block (`last_block` for Celo, as before, `last_block:base` and so on), so a slow endpoint on one chain never holds up another.
