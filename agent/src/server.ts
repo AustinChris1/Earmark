@@ -1,5 +1,5 @@
 import { formatUnits, isHex, type Address, type Hex } from "viem";
-import express from "express";
+import express, { type Request, type Response } from "express";
 import path from "node:path";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -18,7 +18,8 @@ import { nextOpening, repeatFromWallet, stopFromWallet } from "./recurring.js";
 import { openBillDriveHandler, openDriveHandler } from "./agentApi.js";
 import { llmsTxt, openapi } from "./openapi.js";
 import { offrampUrl, rampCountry } from "./ripio.js";
-import { failedBuyCalls, getBill, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
+import { failedBuyCalls, getBill, orderByToken, ordersForRepeat, paidBuyCalls, repeatForDrive, selfAgentPayments } from "./db.js";
+import { changeOrder, confirmGrant, orderCoin, orderLink, orderView, ordersEnabled, prepareOrder, startOrder } from "./orders.js";
 import { buyEnabled, buyPausedUntil } from "./buy.js";
 import { maskNumber } from "./bills.js";
 import { PROVIDERS } from "./abapay.js";
@@ -445,6 +446,50 @@ app.post("/api/drive/:id/repeat/stop", async (req, res) => {
   }
 });
 
+// --- Standing orders: a member's own wallet pays their share every month ---------------------------
+// The order's link is its credential: it is only ever given to the member who started it.
+const orderRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
+  try {
+    const out = await fn(req, res);
+    if (!res.headersSent) res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+};
+const orderOf = async (req: Request) => {
+  const o = await orderByToken(String(req.params.token));
+  if (!o) throw new Error("That link is not a standing order.");
+  return o;
+};
+
+app.post(
+  "/api/orders",
+  orderRoute(async (req) => {
+    const { drive, name } = req.body ?? {};
+    const r = await repeatForDrive(parseDriveRef(String(drive ?? "")) ?? 0);
+    if (!r) throw new Error("That drive is not a monthly collection.");
+    const o = await startOrder(r.id, { tgId: null, name: String(name ?? "") });
+    return { token: o.token, link: orderLink(env.PUBLIC_URL, o) };
+  }),
+);
+app.get("/api/orders/:token", orderRoute(async (req) => orderView(await orderOf(req))));
+app.post(
+  "/api/orders/:token/prepare",
+  orderRoute(async (req) => {
+    const { wallet, amount } = req.body ?? {};
+    return orderView(await prepareOrder(String(req.params.token), String(wallet ?? ""), String(amount ?? "")));
+  }),
+);
+app.post("/api/orders/:token/granted", orderRoute(async (req) => orderView(await confirmGrant(String(req.params.token)))));
+app.post(
+  "/api/orders/:token/:action",
+  orderRoute(async (req) => {
+    const action = String(req.params.action);
+    if (action !== "pause" && action !== "resume" && action !== "stop") throw new Error("Pause, resume or stop.");
+    return orderView(await changeOrder(await orderOf(req), action));
+  }),
+);
+
 app.get("/api/drive/:id/corridor-quote", corridorQuoteHandler);
 app.post("/api/corridor", corridorSubmitHandler);
 app.get("/api/corridor/:id", corridorStatusHandler);
@@ -524,6 +569,11 @@ app.get("/api/drive/:id", async (req, res) => {
           latest: driveCode(r.last_drive),
           setUpOn: r.created_by.startsWith("wallet:") ? "web" : "telegram",
           note: r.note,
+          // Members paying automatically from their own wallets, and whether new ones can join.
+          orders: {
+            enabled: ordersEnabled() && !!orderCoin(onchain.token),
+            count: (await ordersForRepeat(r.id)).filter((o) => o.status === "active").length,
+          },
         };
       })(),
       payments: (await paymentsFor(id)).map((p) => ({

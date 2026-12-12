@@ -31,6 +31,10 @@ export const CB = {
   repeatPause: (rid: number) => `rp:p:${rid}`,
   repeatResume: (rid: number) => `rp:r:${rid}`,
   repeatStop: (rid: number) => `rp:s:${rid}`,
+  order: (rid: number) => `so:n:${rid}`,
+  orderPause: (oid: number) => `so:p:${oid}`,
+  orderResume: (oid: number) => `so:r:${oid}`,
+  orderStop: (oid: number) => `so:s:${oid}`,
 };
 
 export function driveKeyboard(id: number, opts: { closed?: boolean } = {}) {
@@ -260,8 +264,19 @@ export function repeatDayKeyboard(id: number, days: readonly number[]) {
   return kb.row().text("Cancel", CB.dismiss);
 }
 
-export function repeatManageKeyboard(rid: number, paused: boolean) {
-  return new InlineKeyboard()
+export function repeatManageKeyboard(rid: number, paused: boolean, autoPay = false) {
+  const kb = new InlineKeyboard()
     .text(paused ? "▶️ Resume" : "⏸ Pause", paused ? CB.repeatResume(rid) : CB.repeatPause(rid))
     .text("⏹ Stop", CB.repeatStop(rid));
+  return autoPay ? kb.row().text("🤖 Pay my share automatically", CB.order(rid)) : kb;
+}
+
+/** A member's standing order: pause or resume, stop, and in a private chat the link to its page. */
+export function orderKeyboard(oid: number, status: string, link?: string) {
+  const kb = new InlineKeyboard();
+  if (status === "active") kb.text("⏸ Pause", CB.orderPause(oid));
+  if (status === "paused") kb.text("▶️ Resume", CB.orderResume(oid));
+  kb.text("⏹ Stop", CB.orderStop(oid));
+  if (link) kb.row().url(status === "pending" ? "Finish setting it up" : "Open its page", link);
+  return kb;
 }

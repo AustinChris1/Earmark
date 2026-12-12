@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Loader2, Repeat } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bot, Loader2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { createWalletClient, custom, getAddress, type Chain } from "viem";
 import { friendlyError, notify } from "../lib/notify";
-import { ordinal, repeatMessage, setRepeat, stopRepeat, stopRepeatMessage, type Drive } from "../lib/api";
+import { ordinal, repeatMessage, setRepeat, startOrder, stopRepeat, stopRepeatMessage, type Drive } from "../lib/api";
 
 const DAYS = [1, 5, 10, 15, 20, 25, 28];
 
@@ -79,6 +79,7 @@ export function RepeatPanel({ drive, chain, onChange }: { drive: Drive; chain: C
             Go to this month's drive
           </Link>
         )}
+        {r.orders?.enabled && <AutoPay drive={drive} count={r.orders.count} />}
         {r.setUpOn === "web" && (
           <button
             type="button"
@@ -145,6 +146,70 @@ export function RepeatPanel({ drive, chain, onChange }: { drive: Drive; chain: C
             </button>
             <button type="button" onClick={() => setOpen(false)} className="pressable rounded-lg px-3 py-1.5" style={{ color: "var(--text-muted)" }}>
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A member pays their share every month from a wallet of their own. The order's page is where it is set up. */
+function AutoPay({ drive, count }: { drive: Drive; count: number }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+
+  async function go() {
+    setBusy(true);
+    try {
+      const { token } = await startOrder(drive.code, name);
+      navigate(`/order/${token}`);
+    } catch (e) {
+      notify.error(e, "Could not start it.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+      {count > 0 && (
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          {count === 1 ? "One member pays" : `${count} members pay`} automatically from their own wallet.
+        </p>
+      )}
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="pressable mt-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+          style={{ border: "1px solid var(--line)" }}
+        >
+          <Bot className="h-4 w-4" aria-hidden /> Pay my share automatically every month
+        </button>
+      ) : (
+        <div className="mt-2">
+          <p style={{ color: "var(--text-muted)" }}>
+            From a wallet of your own, behind a passkey. You choose the amount, the wallet caps what can leave it each month, and you can stop it any
+            time. In a Telegram group, tap 🤖 in /monthly instead, so it counts as your share.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name, as the group knows you"
+              className="rounded-lg px-3 py-1.5"
+              style={{ border: "1px solid var(--line)", background: "var(--bg)" }}
+            />
+            <button
+              type="button"
+              onClick={go}
+              disabled={busy || name.trim().length < 2}
+              className="pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold disabled:opacity-60"
+              style={{ background: "var(--brand)", color: "var(--brand-ink)" }}
+            >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Set it up
             </button>
           </div>
         </div>

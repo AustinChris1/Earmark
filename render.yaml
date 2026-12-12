@@ -46,6 +46,10 @@ services:
         sync: false
       - key: AGENT_PRIVATE_KEY
         sync: false
+      # Standing orders: encrypts each member's session key at rest. 32+ characters, random, never
+      # committed. Unset, members cannot set standing orders up. Changing it strands existing orders.
+      - key: ORDER_KEY_SECRET
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: X402_API_KEY

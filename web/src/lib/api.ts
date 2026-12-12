@@ -45,7 +45,15 @@ export type Drive = {
   /** Other coins this drive can be paid in; Earmark swaps them into the drive's coin. */
   payOptions: string[];
   /** Opens again every month on `day`; `latest` is this month's drive code. */
-  repeat: { day: number; paused: boolean; nextOn: string | null; latest: string; setUpOn: "web" | "telegram"; note: string | null } | null;
+  repeat: {
+    day: number;
+    paused: boolean;
+    nextOn: string | null;
+    latest: string;
+    setUpOn: "web" | "telegram";
+    note: string | null;
+    orders?: { enabled: boolean; count: number };
+  } | null;
   payments: Payment[];
 };
 
@@ -105,6 +113,30 @@ export const stopRepeatMessage = (driveId: number) => `Earmark: stop opening dri
 export const setRepeat = (driveId: number, day: number, signature: string) =>
   post<{ ok: true; day: number; nextOn: string }>(`/api/drive/${driveId}/repeat`, { day, signature });
 export const stopRepeat = (driveId: number, signature: string) => post<{ ok: true }>(`/api/drive/${driveId}/repeat/stop`, { signature });
+
+/** A standing order: a member's own wallet pays their share of a monthly collection. Its link is its key. */
+export type Order = {
+  status: "pending" | "active" | "paused" | "stopped";
+  name: string;
+  fromTelegram: boolean;
+  collection: { label: string; day: number; drive: string } | null;
+  coin: { symbol: string; address: Address; decimals: number };
+  amount: string;
+  cap: string;
+  maxMonthly: number;
+  expiry: number;
+  wallet: Address | null;
+  agent: Address;
+  sessionPublicKey: `0x${string}`;
+  permissions: { calls: { to: Address; signature: string }[]; spend: { token: Address; limit: string; period: "month" }[] };
+  note: string | null;
+  payments: { period: string; drive: string; amount: string; status: string; pullTx: string | null; payTx: string | null; refundTx: string | null; error: string | null }[];
+};
+export const startOrder = (drive: string, name: string) => post<{ token: string; link: string }>(`/api/orders`, { drive, name });
+export const getOrder = (token: string) => get<Order>(`/api/orders/${token}`);
+export const prepareOrder = (token: string, wallet: string, amount: string) => post<Order>(`/api/orders/${token}/prepare`, { wallet, amount });
+export const confirmOrder = (token: string) => post<Order>(`/api/orders/${token}/granted`, {});
+export const changeOrder = (token: string, action: "pause" | "resume" | "stop") => post<Order>(`/api/orders/${token}/${action}`, {});
 
 export type Stats = {
   drives: number;

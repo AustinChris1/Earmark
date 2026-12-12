@@ -163,6 +163,39 @@ const SCHEMA = [
      drive_id INTEGER NOT NULL,
      PRIMARY KEY (repeat_id, drive_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     token TEXT NOT NULL UNIQUE,
+     repeat_id INTEGER NOT NULL,
+     chat_id TEXT NOT NULL,
+     tg_id TEXT,
+     name TEXT NOT NULL,
+     coin TEXT NOT NULL,
+     amount TEXT NOT NULL,
+     cap TEXT NOT NULL,
+     expiry INTEGER NOT NULL,
+     public_key TEXT NOT NULL,
+     key_enc TEXT,
+     wallet TEXT,
+     status TEXT NOT NULL,
+     note TEXT,
+     created_at INTEGER NOT NULL,
+     granted_at INTEGER,
+     stopped_at INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS order_payments (
+     order_id INTEGER NOT NULL,
+     period TEXT NOT NULL,
+     drive_id INTEGER NOT NULL,
+     amount TEXT NOT NULL,
+     status TEXT NOT NULL,
+     pull_tx TEXT,
+     pay_tx TEXT,
+     refund_tx TEXT,
+     error TEXT,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (order_id, period)
+   )`,
 ];
 
 // Columns added after a table first shipped. SQLite has no ADD COLUMN IF NOT EXISTS, so a column
@@ -851,4 +884,136 @@ export async function linkRepeatDrive(repeatId: number, driveId: number) {
 
 export function drivesOfRepeat(repeatId: number) {
   return all<{ drive_id: number }>(`SELECT drive_id FROM repeat_drives WHERE repeat_id = ? ORDER BY drive_id DESC`, [repeatId]);
+}
+
+// --- Standing orders: a member's own wallet pays their share of a monthly collection --------------
+
+export type OrderStatus = "pending" | "active" | "paused" | "stopped";
+
+export type OrderRow = {
+  id: number;
+  /** The private link's secret: whoever holds it set the order up and manages it on the website. */
+  token: string;
+  repeat_id: number;
+  chat_id: string;
+  /** The member, when it was set up from Telegram. Payments then count as their share. */
+  tg_id: string | null;
+  name: string;
+  /** The coin, and what is paid each month in its smallest unit. */
+  coin: string;
+  amount: string;
+  /** The monthly cap granted on chain, fees included. Earmark never asks for more. */
+  cap: string;
+  expiry: number;
+  /** The session key's public key. The private key is kept encrypted in key_enc, and wiped on stop. */
+  public_key: string;
+  key_enc: string | null;
+  /** The member's Altana wallet. */
+  wallet: string | null;
+  status: OrderStatus;
+  note: string | null;
+  created_at: number;
+  granted_at: number | null;
+  stopped_at: number | null;
+};
+
+export type OrderPaymentStatus = "pulling" | "pulled" | "paid" | "refunded" | "failed";
+
+export type OrderPaymentRow = {
+  order_id: number;
+  /** "YYYY-MM": one payment per order per month, enforced by the key. */
+  period: string;
+  drive_id: number;
+  amount: string;
+  status: OrderPaymentStatus;
+  pull_tx: string | null;
+  pay_tx: string | null;
+  refund_tx: string | null;
+  error: string | null;
+  created_at: number;
+};
+
+export async function insertOrder(o: Pick<OrderRow, "token" | "repeat_id" | "chat_id" | "tg_id" | "name" | "coin" | "amount" | "cap" | "expiry" | "public_key" | "key_enc">) {
+  const res = await db.execute({
+    sql: `INSERT INTO orders (token, repeat_id, chat_id, tg_id, name, coin, amount, cap, expiry, public_key, key_enc, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+    args: [o.token, o.repeat_id, o.chat_id, o.tg_id, o.name, o.coin, o.amount, o.cap, o.expiry, o.public_key, o.key_enc, now()],
+  });
+  return Number(res.lastInsertRowid);
+}
+
+export const getOrder = (id: number) => one<OrderRow>(`SELECT * FROM orders WHERE id = ?`, [id]);
+export const orderByToken = (token: string) => one<OrderRow>(`SELECT * FROM orders WHERE token = ?`, [token]);
+
+export const ordersForRepeat = (repeatId: number) =>
+  all<OrderRow>(`SELECT * FROM orders WHERE repeat_id = ? AND status IN ('active', 'paused') ORDER BY id`, [repeatId]);
+
+export const activeOrdersForRepeat = (repeatId: number) =>
+  all<OrderRow>(`SELECT * FROM orders WHERE repeat_id = ? AND status = 'active' ORDER BY id`, [repeatId]);
+
+/** A member's orders that are set up or being set up, newest first. */
+export const ordersForMember = (tgId: string) =>
+  all<OrderRow>(`SELECT * FROM orders WHERE tg_id = ? AND status != 'stopped' ORDER BY id DESC`, [tgId]);
+
+/** An order this member is part way through setting up for this collection, to reuse its link. */
+export const openOrderFor = (repeatId: number, tgId: string) =>
+  one<OrderRow>(`SELECT * FROM orders WHERE repeat_id = ? AND tg_id = ? AND status != 'stopped' ORDER BY id DESC LIMIT 1`, [repeatId, tgId]);
+
+export const pendingOrderCount = async (repeatId: number) =>
+  Number((await one<{ n: number }>(`SELECT COUNT(*) AS n FROM orders WHERE repeat_id = ? AND status = 'pending'`, [repeatId]))?.n ?? 0);
+
+export async function setOrder(id: number, fields: Partial<Pick<OrderRow, "wallet" | "status" | "note" | "granted_at" | "stopped_at" | "key_enc">>) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await run(`UPDATE orders SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, [
+    ...keys.map((k) => (fields as Record<string, InValue>)[k] ?? null),
+    id,
+  ]);
+}
+
+/** Claims a month for an order. False when that month was already claimed, so nothing is paid twice. */
+export async function claimOrderPayment(p: Pick<OrderPaymentRow, "order_id" | "period" | "drive_id" | "amount">): Promise<boolean> {
+  const n = await run(
+    `INSERT OR IGNORE INTO order_payments (order_id, period, drive_id, amount, status, created_at) VALUES (?, ?, ?, ?, 'pulling', ?)`,
+    [p.order_id, p.period, p.drive_id, p.amount, now()],
+  );
+  return n > 0;
+}
+
+export async function setOrderPayment(
+  orderId: number,
+  period: string,
+  fields: Partial<Pick<OrderPaymentRow, "status" | "pull_tx" | "pay_tx" | "refund_tx" | "error" | "amount">>,
+) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await run(`UPDATE order_payments SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE order_id = ? AND period = ?`, [
+    ...keys.map((k) => (fields as Record<string, InValue>)[k] ?? null),
+    orderId,
+    period,
+  ]);
+}
+
+export const orderPayments = (orderId: number) =>
+  all<OrderPaymentRow>(`SELECT * FROM order_payments WHERE order_id = ? ORDER BY period DESC`, [orderId]);
+
+/** Money pulled from a member that has not reached a drive or gone back yet: finished on the next tick. */
+export const unfinishedOrderPayments = () =>
+  all<OrderPaymentRow>(`SELECT * FROM order_payments WHERE status = 'pulled' ORDER BY created_at`);
+
+/** What one member has paid into a drive, from payments credited to them with the `tg:` memo. */
+export async function paidByMember(driveId: number, tgId: string): Promise<bigint> {
+  const rows = await all<{ amount: string }>(`SELECT amount FROM payments WHERE drive_id = ? AND memo LIKE ?`, [driveId, `tg:${tgId}:%`]);
+  return rows.reduce((s, r) => s + BigInt(r.amount), 0n);
+}
+
+export async function setOrderTerms(id: number, amount: string, cap: string, expiry: number) {
+  await run(`UPDATE orders SET amount = ?, cap = ?, expiry = ? WHERE id = ?`, [amount, cap, expiry, id]);
+}
+
+export const activeOrders = () => all<OrderRow>(`SELECT * FROM orders WHERE status = 'active' ORDER BY id`);
+
+/** Lets a month be tried again after a payment failed before any money moved. */
+export async function dropOrderPayment(orderId: number, period: string) {
+  await run(`DELETE FROM order_payments WHERE order_id = ? AND period = ? AND status = 'pulling'`, [orderId, period]);
 }

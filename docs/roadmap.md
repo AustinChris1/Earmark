@@ -37,7 +37,7 @@ AbaPay is the single point of failure worth naming. It has already happened once
 
 ## Next
 
-**Standing orders for everyone.** Today both standing orders run from the one session the owner granted. Next, any member sets one up from the bot or the website: create an Altana wallet with a passkey, grant Earmark a capped session for one person or one bill, choose how much and how often, and see, pause or stop it from the chat. Earmark would hold one session key per member, so this ships only with per-member caps, revocation and a full history of what each order paid.
+**Standing orders for everyone: built, not switched on yet.** Any member of a monthly collection can have their share paid from a wallet of their own: 🤖 in /monthly, or "Pay my share automatically" on the drive page. They make an Altana wallet behind a passkey and grant Earmark one session key that can only transfer the collection's coin (USD₮ or USDC), capped per calendar month on chain, for 12 months. Each month Earmark moves the share to its agent and contributes it to the drive, credited to the member; if the drive cannot take it, it goes back. Earmark keeps one key per order, encrypted, and wipes it on stop; the member can also remove it from the wallet with their passkey, pause or stop from the chat or the page, see every payment, and move their money out at any time. It turns on when `ORDER_KEY_SECRET` is set. Two things to know: a new wallet's first key pays Altana's registration fee in CELO (the page quotes it live), and no member has run it on mainnet yet.
 
 **A second source for top-ups.** Bills go through one provider today. The plan is a provider interface so a top-up can be bought from whoever is up, with AbaPay staying the provider for Nigerian electricity.
 

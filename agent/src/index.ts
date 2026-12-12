@@ -12,6 +12,7 @@ import { migrate } from "./db.js";
 import { startAutopay } from "./autopay.js";
 import { startSelfTopup } from "./selfTopup.js";
 import { startStandingOrder } from "./standingOrder.js";
+import { startOrders } from "./orders.js";
 import { startRepeats } from "./recurring.js";
 import { OPEN_BUSINESS_TAG } from "./round.js";
 import { startRoundScheduler } from "./roundService.js";
@@ -38,6 +39,7 @@ if (env.EARMARK_ADDRESS) {
   startSelfTopup();
   startStandingOrder();
   startRepeats();
+  startOrders();
 } else {
   console.log("EARMARK_ADDRESS not set; chain watcher and x402 forwarding disabled");
 }

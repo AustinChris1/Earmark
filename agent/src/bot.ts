@@ -72,6 +72,7 @@ import {
   replyMenu,
   repeatDayKeyboard,
   repeatManageKeyboard,
+  orderKeyboard,
 } from "./keyboards.js";
 import { collectorIsHuman } from "./verify.js";
 import { aiEnabled, parseDriveRequest } from "./ai.js";
@@ -83,7 +84,8 @@ import { parseRound } from "./round.js";
 import { canStopRound, onRoundNote, openRound, roundStatusText, stopRound } from "./roundService.js";
 import { signInTo } from "./vaultSignin.js";
 import { changeFromChat, nextOpening, onRepeatNotes, ordinal, repeatFromChat, REPEAT_DAYS } from "./recurring.js";
-import { repeatsForChat } from "./db.js";
+import { getOrder, getRepeat, ordersForMember, repeatsForChat, type OrderRow } from "./db.js";
+import { changeOrderFromChat, onOrderEvents, orderCoin, orderLink, ORDER_MONTHS, ordersEnabled, startOrder } from "./orders.js";
 
 let bot: Bot | null = null;
 
@@ -159,6 +161,7 @@ const MENU_LABELS = new Set<string>(Object.values(MENU));
 const KNOWN_COMMANDS = new Set([
   "start",
   "help",
+  "orders",
   "new",
   "menu",
   "split",
@@ -230,7 +233,95 @@ async function showMonthly(ctx: Context) {
   if (!rows.length) {
     return ctx.reply("Nothing here opens every month yet. On any drive, tap <b>🔁 Repeat monthly</b>: rent, a service charge, the electricity.", HTML);
   }
-  for (const r of rows) await ctx.reply(repeatLine(r), { ...HTML, reply_markup: repeatManageKeyboard(r.id, !!r.paused) });
+  for (const r of rows) await ctx.reply(repeatLine(r), { ...HTML, reply_markup: repeatManageKeyboard(r.id, !!r.paused, await autoPayFor(r.last_drive)) });
+}
+
+/** Whether members of this collection can set up a standing order: switched on here, and a coin a session pays in. */
+async function autoPayFor(driveId: number): Promise<boolean> {
+  if (!ordersEnabled()) return false;
+  const d = await getDrive(driveId);
+  return !!d && !!orderCoin(d.token);
+}
+
+// --- Standing orders: a member's own wallet pays their share every month ---------------------------
+
+function orderLine(o: OrderRow, label: string) {
+  const coin = tokenByAddress(o.coin)!;
+  const state =
+    o.status === "pending" ? "not set up yet" : o.status === "paused" ? "paused" : o.status === "stopped" ? "stopped" : `pays ${fmt(o.amount, coin)} a month`;
+  const note = o.note ? `\n   <i>${escape(o.note)}</i>` : "";
+  return `🤖 <b>${escape(label)}</b>: ${state}, from your own wallet${note}`;
+}
+
+/** The order's link is its key, so it only ever goes to the member in a private chat. */
+async function sendOrderLink(api: Context["api"], tgId: string, o: OrderRow): Promise<boolean> {
+  const r = await getRepeat(o.repeat_id);
+  const coin = tokenByAddress(o.coin)!;
+  const text = [
+    `<b>Pay your share of “${escape(r?.label ?? "this collection")}” automatically</b>`,
+    ``,
+    `On the page you make a wallet of your own with a passkey on your phone, put ${coin.symbol} in it, and allow Earmark to send up to your share each month, for ${ORDER_MONTHS} months. Your wallet enforces that limit on chain, not Earmark.`,
+    ``,
+    `Switching it on costs a one-time fee, and a new wallet also pays Altana's registration fee in CELO; the page shows how much before you confirm.`,
+    ``,
+    `Each month, once the collection's drive opens, your share goes in, credited to you. Stop it here or on the page whenever you like.`,
+    ``,
+    `This link is yours: do not share it.`,
+  ].join("\n");
+  try {
+    await api.sendMessage(tgId, text, { ...HTML, reply_markup: orderKeyboard(o.id, o.status, orderLink(env.PUBLIC_URL, o)) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function showOrders(ctx: Context) {
+  if (!ctx.from) return;
+  const rows = await ordersForMember(String(ctx.from.id));
+  if (!rows.length) {
+    return ctx.reply("You have no standing orders. In /monthly, tap <b>🤖 Pay my share automatically</b> on a collection.", HTML);
+  }
+  const isPrivate = ctx.chat?.type === "private";
+  for (const o of rows) {
+    const r = await getRepeat(o.repeat_id);
+    await ctx.reply(orderLine(o, r?.label ?? "collection"), {
+      ...HTML,
+      reply_markup: orderKeyboard(o.id, o.status, isPrivate ? orderLink(env.PUBLIC_URL, o) : undefined),
+    });
+  }
+}
+
+async function onOrderButton(ctx: Context, data: string) {
+  if (!ctx.from) return;
+  const [, kind, a] = data.split(":");
+  const tgId = String(ctx.from.id);
+  try {
+    if (kind === "n") {
+      const o = await startOrder(Number(a), { tgId, name: displayName(ctx), chatId: chatId(ctx) });
+      if (await sendOrderLink(ctx.api, tgId, o)) return ctx.answerCallbackQuery({ text: "I sent you a private link." });
+      // The member never opened a private chat with the bot: open it for them, and /start sends the link.
+      return ctx.answerCallbackQuery({ url: `https://t.me/${ctx.me.username}?start=o${o.id}` });
+    }
+    const action = kind === "p" ? "pause" : kind === "r" ? "resume" : kind === "s" ? "stop" : null;
+    if (!action) return ctx.answerCallbackQuery();
+    const o = await changeOrderFromChat(Number(a), tgId, action);
+    await ctx.answerCallbackQuery({ text: action === "stop" ? "Stopped" : action === "pause" ? "Paused" : "Resumed" });
+    const r = await getRepeat(o.repeat_id);
+    if (action === "stop") {
+      await ctx.editMessageReplyMarkup().catch(() => {});
+      return ctx.reply(
+        `⏹ Your standing order for <b>${escape(r?.label ?? "the collection")}</b> stopped. Earmark deleted its key, so it can never pay from your wallet again. To remove the key from your wallet as well, use the order's page.`,
+        HTML,
+      );
+    }
+    const isPrivate = ctx.chat?.type === "private";
+    return ctx
+      .editMessageText(orderLine(o, r?.label ?? "collection"), { ...HTML, reply_markup: orderKeyboard(o.id, o.status, isPrivate ? orderLink(env.PUBLIC_URL, o) : undefined) })
+      .catch(() => {});
+  } catch (e) {
+    return ctx.answerCallbackQuery({ text: (e as Error).message.slice(0, 190), show_alert: true }).catch(() => {});
+  }
 }
 
 async function onRepeatButton(ctx: Context, data: string) {
@@ -747,6 +838,15 @@ function registerHandlers(b: Bot) {
 
   b.command(["start", "help"], async (ctx) => {
     const inGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+    // Opened from "Pay my share automatically" by a member who had never messaged the bot privately.
+    const orderStart = /^o(\d+)$/.exec((ctx.match ?? "").trim());
+    if (orderStart && !inGroup && ctx.from) {
+      const o = await getOrder(Number(orderStart[1]));
+      if (o && o.tg_id === String(ctx.from.id) && o.status !== "stopped") {
+        await sendOrderLink(ctx.api, String(ctx.from.id), o);
+        return;
+      }
+    }
     const body = [
       `<b>Earmark</b> collects a shared bill in this chat and pays it straight to the place it is owed.`,
       `The destination is locked when the drive opens, so nobody in the middle can redirect it.`,
@@ -1005,6 +1105,7 @@ function registerHandlers(b: Bot) {
   });
 
   b.command("monthly", (ctx) => showMonthly(ctx));
+  b.command("orders", (ctx) => showOrders(ctx));
 
   b.command("close", async (ctx) => {
     // "/close" closes this chat's latest drive; "/close 2" closes drive 2, from wherever it was opened.
@@ -1084,6 +1185,7 @@ function registerHandlers(b: Bot) {
     }
 
     if (data.startsWith("rp:")) return onRepeatButton(ctx, data);
+    if (data.startsWith("so:")) return onOrderButton(ctx, data);
 
     if (data === CB.dismiss) {
       await ctx.answerCallbackQuery();
@@ -1387,10 +1489,12 @@ export function startBot(): Bot | null {
       const shares = await sharesFor(drive.id);
       const owed = shares.length ? `\n\n${shares.map((s) => mention(s.tg_id, s.name)).join(" ")}: your share is set, tap “Pay my share”.` : "";
       const priced = billNote ? `\nThe bill was ${billNote}.` : "";
+      const kb = driveKeyboard(drive.id);
+      if (await autoPayFor(drive.id)) kb.row().text("🤖 Pay my share automatically", `so:n:${repeat.id}`);
       await bot!.api.sendMessage(
         repeat.chat_id,
         `🔁 <b>This month's drive is open.</b>${priced}\n\n${driveCard(drive, [], env.PUBLIC_URL, holdsPool(drive.destination))}${owed}`,
-        { ...HTML, reply_markup: driveKeyboard(drive.id) },
+        { ...HTML, reply_markup: kb },
       );
     },
     async ({ repeat, reason }) => {
@@ -1401,6 +1505,34 @@ export function startBot(): Bot | null {
       });
     },
   );
+  onOrderEvents(async (e) => {
+    const o = e.order;
+    const coin = tokenByAddress(o.coin)!;
+    const r = await getRepeat(o.repeat_id);
+    const label = escape(r?.label ?? "the collection");
+    const toGroup = (html: string) => (/^-?\d+$/.test(o.chat_id) ? bot!.api.sendMessage(o.chat_id, html, HTML) : Promise.resolve(undefined));
+    // To the member privately; if they never opened a private chat, to the group with a mention.
+    const toMember = async (html: string) => {
+      if (o.tg_id) {
+        const sent = await bot!.api.sendMessage(o.tg_id, html, HTML).then(() => true, () => false);
+        if (sent) return;
+        await toGroup(`${mention(o.tg_id, o.name)} ${html}`);
+        return;
+      }
+      await toGroup(html);
+    };
+    if (e.kind === "active") {
+      await toGroup(
+        `🤖 <b>${escape(o.name)}</b>${o.tg_id ? "" : " (a name given on the website)"} now pays ${fmt(o.amount, coin)} into <b>${label}</b> every month, from their own wallet. Their wallet allows at most ${fmt(o.cap, coin)} a month, fees included, and they can stop it any time.`,
+      );
+    } else if (e.kind === "paid") {
+      await toMember(`🤖 Your standing order paid ${fmt(e.amount, coin)} into <b>${label}</b>: <a href="https://celoscan.io/tx/${e.tx}">receipt</a>.`);
+    } else if (e.kind === "failed") {
+      await toMember(`🤖 Your standing order for <b>${label}</b> could not pay this month: ${escape(e.reason)}. Earmark tries again every few minutes until the drive is paid.`);
+    } else if (e.kind === "stopped") {
+      await toMember(`⏹ Your standing order for <b>${label}</b> stopped: ${escape(e.reason)}`);
+    }
+  });
   onRoundNote(async (chat, html, withStop) => {
     await bot!.api.sendMessage(chat, html, {
       ...HTML,
@@ -1425,6 +1557,7 @@ export function startBot(): Bot | null {
         { command: "verify", description: "Prove you are a real person, once" },
         { command: "close", description: "Close the drive, or /close <code>" },
         { command: "monthly", description: "Collections that open again every month" },
+        { command: "orders", description: "Your share, paid automatically every month" },
         { command: "round", description: "Pay one person on a set date, in their coin" },
         { command: "help", description: "What Earmark does" },
       ];
