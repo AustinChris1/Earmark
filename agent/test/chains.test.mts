@@ -49,7 +49,8 @@ test("each chain owns its own block of numbers, and they round-trip", () => {
   assert.equal(driveIdOn("base", 15), SLOT + 15);
   assert.equal(driveIdOn("arbitrum", 1), 2 * SLOT + 1);
   assert.equal(driveIdOn("polygon", 7), 3 * SLOT + 7);
-  for (const key of ["base", "arbitrum", "polygon"] as const) {
+  assert.equal(driveIdOn("optimism", 7), 4 * SLOT + 7);
+  for (const key of ["base", "arbitrum", "polygon", "optimism"] as const) {
     for (const local of [1, 2, 1000, SLOT - 1]) {
       const id = driveIdOn(key, local);
       assert.equal(chainOfDrive(id)?.key, key);
@@ -57,7 +58,8 @@ test("each chain owns its own block of numbers, and they round-trip", () => {
     }
   }
   assert.equal(chainOfDrive(0), undefined);
-  assert.equal(chainOfDrive(4 * SLOT + 1), undefined, "no chain owns slot 4 yet");
+  assert.equal(chainOfDrive(5 * SLOT + 1), undefined, "no chain owns slot 5 yet");
+  assert.equal(chainByKey("optimism")?.name, "Optimism");
   assert.throws(() => driveIdOn("base", 0), /outside/);
   assert.throws(() => driveIdOn("base", SLOT), /outside/);
 });

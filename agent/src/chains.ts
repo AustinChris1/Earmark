@@ -12,12 +12,12 @@
  * drive, with no new format and nothing stored.
  */
 import type { Address, Chain as ViemChain } from "viem";
-import { arbitrum, base, celo, polygon } from "viem/chains";
+import { arbitrum, base, celo, optimism, polygon } from "viem/chains";
 import { env, explorerUrl, isLocal, LOCAL_CHAIN_ID, publicRpcUrl, TOKENS, type TokenInfo } from "./config.js";
 
 export const SLOT = 2 ** 28;
 
-export type ChainKey = "celo" | "base" | "arbitrum" | "polygon";
+export type ChainKey = "celo" | "base" | "arbitrum" | "polygon" | "optimism";
 
 export type ChainDef = {
   key: ChainKey;
@@ -48,7 +48,8 @@ const envOf = (name: string, fallback = "") => process.env[name]?.trim() || fall
 
 /**
  * Coins on the other chains: dollars only, each checked on chain for symbol, decimals and chain id
- * before being listed. Tether's coin on Arbitrum and Polygon is USD₮0; people know it as USDT.
+ * before being listed. Tether's coin on Arbitrum and Polygon is USD₮0; people know it as USDT. Optimism
+ * has two Tether coins (the old bridged USDT and USD₮0) and no clear favourite, so it lists USDC alone.
  */
 const OTHER_TOKENS: Record<Exclude<ChainKey, "celo">, Record<string, TokenInfo>> = {
   base: {
@@ -62,16 +63,19 @@ const OTHER_TOKENS: Record<Exclude<ChainKey, "celo">, Record<string, TokenInfo>>
     USDC: stable("USDC", "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"),
     USDT: stable("USDT", "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"),
   },
+  optimism: {
+    USDC: stable("USDC", "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85"),
+  },
 };
 
-function other(key: Exclude<ChainKey, "celo">, slot: number, viem: ViemChain, d: { rpc: string; explorer: string; explorerName: string; color: string; logChunk: bigint }): ChainDef {
+function other(key: Exclude<ChainKey, "celo">, slot: number, viem: ViemChain, d: { rpc: string; explorer: string; explorerName: string; color: string; logChunk: bigint; name?: string }): ChainDef {
   const K = key.toUpperCase();
   const rpc = [envOf(`${K}_RPC_URL`, d.rpc), envOf(`${K}_RPC_FALLBACK`)].filter((u, i, a) => u && a.indexOf(u) === i);
   return {
     key,
     slot,
     id: viem.id,
-    name: viem.name.replace(/ One$/, "").replace(/ Mainnet$/, ""),
+    name: d.name ?? viem.name.replace(/ One$/, "").replace(/ Mainnet$/, ""),
     viem,
     native: { ...viem.nativeCurrency },
     rpc,
@@ -109,7 +113,9 @@ export function chainDefs(): ChainDef[] {
     celoDef,
     other("base", 1, base, { rpc: "https://mainnet.base.org", explorer: "https://basescan.org", explorerName: "Basescan", color: "#0052FF", logChunk: 1000n }),
     other("arbitrum", 2, arbitrum, { rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io", explorerName: "Arbiscan", color: "#28A0F0", logChunk: 2000n }),
-    other("polygon", 3, polygon, { rpc: "https://polygon-rpc.com", explorer: "https://polygonscan.com", explorerName: "Polygonscan", color: "#8247E5", logChunk: 1000n }),
+    // polygon-rpc.com answers 403 since late 2026; drpc serves logs over 1000 blocks without a key.
+    other("polygon", 3, polygon, { rpc: "https://polygon.drpc.org", explorer: "https://polygonscan.com", explorerName: "Polygonscan", color: "#8247E5", logChunk: 1000n }),
+    other("optimism", 4, optimism, { rpc: "https://mainnet.optimism.io", explorer: "https://optimistic.etherscan.io", explorerName: "Optimism Etherscan", color: "#FF0420", logChunk: 2000n, name: "Optimism" }),
   ];
 }
 

@@ -9,6 +9,7 @@
     "deploy:base": "hardhat run scripts/deploy.ts --network base",
     "deploy:arbitrum": "hardhat run scripts/deploy.ts --network arbitrum",
     "deploy:polygon": "hardhat run scripts/deploy.ts --network polygon",
+    "deploy:optimism": "hardhat run scripts/deploy.ts --network optimism",
     "node": "hardhat node",
     "seed:local": "hardhat run scripts/seed-local.ts --network localhost"
   },

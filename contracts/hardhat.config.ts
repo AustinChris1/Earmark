@@ -31,8 +31,13 @@ const config: HardhatUserConfig = {
       accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
     },
     polygon: {
-      url: process.env.POLYGON_RPC_URL ?? "https://polygon-rpc.com",
+      url: process.env.POLYGON_RPC_URL ?? "https://polygon.drpc.org",
       chainId: 137,
+      accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
+    },
+    optimism: {
+      url: process.env.OPTIMISM_RPC_URL ?? "https://mainnet.optimism.io",
+      chainId: 10,
       accounts: process.env.AGENT_PRIVATE_KEY ? [process.env.AGENT_PRIVATE_KEY] : [],
     },
   },

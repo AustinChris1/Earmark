@@ -14,6 +14,7 @@ const EXPLORERS: Record<string, string> = {
   base: "https://basescan.org",
   arbitrum: "https://arbiscan.io",
   polygon: "https://polygonscan.com",
+  optimism: "https://optimistic.etherscan.io",
 };
 
 async function main() {
