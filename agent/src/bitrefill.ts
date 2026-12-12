@@ -170,22 +170,52 @@ export type Invoice = {
   id: string;
   /** unpaid, payment_detected, payment_confirmed, pending, complete, blocked, denied, payment_error (and not_delivered in examples). */
   status: string;
-  /** Where to send the crypto, when the invoice is not paid from the account balance. `price` is in `currency`'s whole units. */
-  payment?: { address?: string; price?: number | string; currency?: string; method?: string; status?: string };
+  /**
+   * Where to send the crypto, when the invoice is not paid from the account balance. Seen live for
+   * usdc_base: `amount_base` 370000 with `decimals` 6 is `amount` "0.370000" USDC, `price_usd` 0.37;
+   * `price` repeats `amount_base`. An invoice is payable for `expiration_minutes` (60).
+   */
+  payment?: {
+    address?: string;
+    currency?: string;
+    method?: string;
+    status?: string;
+    price?: number | string;
+    amount?: string;
+    amount_base?: number | string;
+    decimals?: number;
+    price_usd?: number;
+    expires_at?: string;
+  };
   /** created, payment_detected, processing, delivered, failed, refunded. */
   orders?: { id: string; status: string; value?: string }[];
 };
 
 /**
- * Where and how much to send for an invoice paid in crypto. Throws when either is missing or odd,
- * before anything is sent. Exported for tests.
+ * Where and how much to send for an invoice paid in USDC, in smallest units. Throws when anything is
+ * missing or does not add up, before anything is sent. Exported for tests.
  */
-export function paymentOf(inv: Invoice): { address: `0x${string}`; price: number } {
-  const address = inv.payment?.address ?? "";
-  const price = Number(inv.payment?.price);
+export function paymentOf(inv: Invoice): { address: `0x${string}`; amount: bigint; usd: number; expiresAt: number } {
+  const p = inv.payment ?? {};
+  const address = p.address ?? "";
   if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new BitrefillError("Bitrefill's invoice has no payment address.");
-  if (!Number.isFinite(price) || price <= 0) throw new BitrefillError("Bitrefill's invoice has no price.");
-  return { address: address as `0x${string}`, price };
+  if (String(p.currency).toUpperCase() !== "USDC" || p.decimals !== 6) throw new BitrefillError("Bitrefill's invoice is not in USDC.");
+  const base = String(p.amount_base ?? "");
+  if (!/^\d+$/.test(base) || BigInt(base) <= 0n) throw new BitrefillError("Bitrefill's invoice has no amount.");
+  const amount = BigInt(base);
+  // The three ways the invoice states its price must agree, or it is not paid.
+  const whole = Number(p.amount);
+  if (!(Math.abs(whole * 1e6 - Number(amount)) < 1)) throw new BitrefillError("Bitrefill's invoice amounts disagree.");
+  const usd = Number(p.price_usd ?? whole);
+  if (!(Math.abs(usd - whole) <= Math.max(0.01, whole * 0.02))) throw new BitrefillError("Bitrefill's invoice amounts disagree.");
+  const expiresAt = p.expires_at ? Date.parse(p.expires_at) : Date.now() + 30 * 60_000;
+  return { address: address as `0x${string}`, amount, usd: whole, expiresAt };
+}
+
+/** Bitrefill is still waiting for this invoice to be paid, and it has not expired. */
+export function payable(inv: Invoice, at = Date.now()): boolean {
+  const p = inv.payment ?? {};
+  return String(p.status ?? "").toLowerCase() === "unpaid" && (!p.expires_at || Date.parse(p.expires_at) > at + 60_000);
 }
 
 /**

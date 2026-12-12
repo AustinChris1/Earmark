@@ -1,7 +1,7 @@
-import { erc20Abi, parseUnits, type Address, type Hex } from "viem";
+import { erc20Abi, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import type { Bill, BillResult } from "./abapay.js";
 import * as bitrefill from "./bitrefill.js";
-import { account, chain, clientsFor, walletClient } from "./chain.js";
+import { account, chain, clientsFor, publicClient, walletClient } from "./chain.js";
 import { liveChain, tokenOn } from "./chains.js";
 import { env } from "./config.js";
 import { getMeta, setMeta } from "./db.js";
@@ -15,7 +15,7 @@ import * as relay from "./relay.js";
  *
  * Bitrefill is the second source. It takes no payment on Celo, so the cost is bridged to Base and
  * paid there in the same minute (see bitrefillSource). It runs only when BITREFILL_SPEND=1, a key is
- * set and the account bills in dollars, and only for the exact face value the group collected.
+ * set and the agent has ETH on Base for gas, and only for the exact face value the group collected.
  */
 
 /** What lands on the phone, in the operator's own money: the same thing whichever source sells it. */
@@ -69,8 +69,6 @@ export type SecondSource = {
   buy(target: TopUpTarget, coin: { address: Address; decimals: number }, max: bigint): Promise<BillResult>;
 };
 
-let cachedCurrency: { at: number; currency: string } | null = null;
-
 /**
  * Bitrefill is paid on Base, because it takes no payment on Celo. The cost is bridged from the
  * agent's Celo wallet (where the group's money is) to the agent's own wallet on Base through Relay,
@@ -118,14 +116,17 @@ function baseUsdc() {
   return { base, usdc };
 }
 
-/** Bitrefill's price, checked against the quote it came from. Exported for tests. */
-export function checkInvoicePrice(price: number, quoted: number): bigint {
-  // The docs do not say whether a USDC price is whole dollars or smallest units. A price far from the
-  // quote is refused rather than guessed at, before anything is sent.
-  if (price < quoted * 0.97 || price > quoted * 1.06 + 0.05) {
-    throw new Error(`Bitrefill asked for ${price} USDC where about ${quoted} was quoted.`);
-  }
-  return parseUnits(price.toFixed(6), 6);
+/**
+ * Bitrefill's USDC price for the invoice, checked before anything is sent. Exported for tests.
+ *
+ * The catalogue quotes in the account's main balance currency (BTC for Earmark's account), so the
+ * invoice's own USDC price is the one that counts. It must fit in what the group collected (`maxUsd`,
+ * whole dollars). One under a quarter of that is refused too: it would mean the number is not dollars
+ * (BTC, say), and paying it as dollars would underpay the invoice.
+ */
+export function checkInvoicePrice(price: number, maxUsd: number): void {
+  if (price > maxUsd) throw new Error(`Bitrefill asked for ${price} USDC, more than the ${maxUsd} the drive collected.`);
+  if (price < maxUsd / 4) throw new Error(`Bitrefill asked for ${price} USDC for a top-up the drive collected ${maxUsd} for; that is not a dollar price.`);
 }
 
 async function payInvoice(st: PayState): Promise<PayState> {
@@ -146,6 +147,16 @@ async function payInvoice(st: PayState): Promise<PayState> {
   return st;
 }
 
+/** Sends on Celo (null) or another chain from the agent, and waits on that chain's own node. */
+function senderOn(def: ReturnType<typeof liveChain> | null) {
+  const c = def ? clientsFor(def) : { wallet: walletClient, pub: publicClient };
+  const viemChain = def ? def.viem : chain;
+  return {
+    sendTransaction: (tx: { to: Address; data: Hex; value: bigint }) => c.wallet.sendTransaction({ ...tx, account, chain: viemChain } as never),
+    waitForTransactionReceipt: (a: { hash: Hex }) => c.pub.waitForTransactionReceipt(a),
+  };
+}
+
 const resultFor = (st: PayState, coin: Address, status: "SUCCESS" | "PROCESSING"): BillResult => ({
   ok: status === "SUCCESS",
   status,
@@ -163,11 +174,6 @@ export const bitrefillSource: SecondSource = {
     if (env.BITREFILL_SPEND !== "1") return "Bitrefill spending is off.";
     if (!bitrefill.enabled()) return "No Bitrefill key is set.";
     const { base } = baseUsdc();
-    if (!cachedCurrency || Date.now() - cachedCurrency.at > 10 * 60_000) {
-      cachedCurrency = { at: Date.now(), currency: (await bitrefill.balance()).currency };
-    }
-    // Prices come in the account's billing currency. Only a dollar account can be compared with a dollar drive.
-    if (cachedCurrency.currency.toUpperCase() !== "USD") return `The Bitrefill account bills in ${cachedCurrency.currency}, not dollars.`;
     // Paying the invoice on Base costs a little ETH there.
     if ((await clientsFor(base).pub.getBalance({ address: account.address })) < parseUnits("0.00003", 18)) return "The agent has no ETH on Base for gas.";
     return null;
@@ -180,12 +186,12 @@ export const bitrefillSource: SecondSource = {
     const q = bitrefill.priceFor(op, target.value);
     // A bigger package would put more on the phone than the group agreed and cost more than it collected for.
     if (q.value !== target.value) throw new Error(`Bitrefill does not sell exactly ${target.value} ${target.currency} on ${op.name}.`);
-    if (parseUnits((Math.ceil(q.price * 100) / 100).toFixed(2), coin.decimals) > max) throw new Error(`Bitrefill's price is more than the drive collected.`);
 
     const { base, usdc } = baseUsdc();
     const inv = await bitrefill.order(q, target.phone, "usdc_base", account.address);
     const pay = bitrefill.paymentOf(inv);
-    const amount = checkInvoicePrice(pay.price, q.price);
+    checkInvoicePrice(pay.usd, Number(formatUnits(max, coin.decimals)));
+    const amount = pay.amount;
     const rq = await relay.quote({ fromChain: chain.id, toChain: base.viem.id, fromToken: coin.address, toToken: usdc.address, amount, trade: "EXACT_OUTPUT" });
     if (rq.amountIn > max) throw new Error("Bitrefill's price and the bridge together cost more than the drive collected.");
     // A dollar to a dollar should cost cents; anything more is a bad quote, not a fee worth paying.
@@ -194,7 +200,7 @@ export const bitrefillSource: SecondSource = {
     let st: PayState = { stage: "bridging", invoice: inv.id, amount: amount.toString(), payTo: pay.address, cost: rq.amountIn.toString(), coin: coin.address, relay: rq.requestId };
     await save(st);
     try {
-      await relay.send(rq, walletClient as never, async (hash) => {
+      await relay.send(rq, senderOn(null), async (hash) => {
         st = { ...st, deposit: hash };
         await save(st);
       });
@@ -295,7 +301,7 @@ export async function advanceBitrefill(invoice: string): Promise<Advance | null>
     }
     // Landed on Base. Pay only an invoice that is still waiting; an expired one keeps the money on Base.
     const inv = await bitrefill.invoice(st.invoice);
-    if (String(inv.status).toLowerCase() !== "unpaid") {
+    if (!bitrefill.payable(inv)) {
       st = { ...st, stage: "refunding" };
       await save(st);
     } else {
@@ -325,7 +331,7 @@ export async function advanceBitrefill(invoice: string): Promise<Advance | null>
     st = { ...st, stage: "returning", backRelay: rq.requestId, back: rq.amountOut.toString() };
     await save(st);
     try {
-      await relay.send(rq, c.wallet as never, async () => {});
+      await relay.send(rq, senderOn(base), async () => {});
     } catch (e) {
       if (e instanceof relay.RelayError) {
         await save({ ...st, stage: "refunding" });

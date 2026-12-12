@@ -5,7 +5,7 @@ import type { Address, Hex } from "viem";
 import type { Bill, BillResult } from "../src/abapay.js";
 import { settleBill, type BillDeps } from "../src/bills.js";
 import { migrate, setMeta } from "../src/db.js";
-import { paymentOf } from "../src/bitrefill.js";
+import { payable, paymentOf } from "../src/bitrefill.js";
 import { advanceBitrefill, checkInvoicePrice, invoicePhase, invoiceRefunded, matchOperator, payState, secondSourceFor, topUpTargetOf, type SecondSource } from "../src/topups.js";
 
 const AGENT = "0x178977E82c4Df50D5a7465F4495170DFF9275363" as Address;
@@ -149,14 +149,23 @@ test("Bitrefill's not_delivered and blocked are never read as delivered", () => 
   assert.equal(invoiceRefunded({ status: "pending", orders: [{ id: "1", status: "failed" }] }), false);
 });
 
-test("an invoice paid in USDC needs an address and a price near the quote, or nothing is sent", () => {
-  assert.deepEqual(paymentOf({ id: "i", status: "unpaid", payment: { address: AGENT, price: 3.02 } }), { address: AGENT, price: 3.02 });
-  assert.throws(() => paymentOf({ id: "i", status: "unpaid", payment: { price: 3 } }), /address/);
-  assert.throws(() => paymentOf({ id: "i", status: "unpaid", payment: { address: AGENT } }), /price/);
-  assert.equal(checkInvoicePrice(3.02, 3), 3_020_000n);
-  // A price in smallest units, or far from the quote, is refused rather than guessed at.
-  assert.throws(() => checkInvoicePrice(3_020_000, 3), /where about 3 was quoted/);
-  assert.throws(() => checkInvoicePrice(2.5, 3), /where about 3 was quoted/);
+test("an invoice paid in USDC is read from Bitrefill's own fields, and refused when they disagree", () => {
+  // As Bitrefill answered for a real ₦500 MTN top-up.
+  const live = { method: "usdc_base", address: AGENT, currency: "USDC", price: 370000, amount: "0.370000", amount_base: 370000, decimals: 6, price_usd: 0.37, expires_at: "2099-01-01T00:00:00Z", status: "unpaid" };
+  const inv = (payment: Record<string, unknown>) => ({ id: "i", status: "not_delivered", payment });
+  assert.deepEqual(paymentOf(inv(live)), { address: AGENT, amount: 370_000n, usd: 0.37, expiresAt: Date.parse("2099-01-01T00:00:00Z") });
+  assert.throws(() => paymentOf(inv({ ...live, address: undefined })), /address/);
+  assert.throws(() => paymentOf(inv({ ...live, currency: "BTC" })), /not in USDC/);
+  assert.throws(() => paymentOf(inv({ ...live, amount: "37.0" })), /disagree/);
+  assert.throws(() => paymentOf(inv({ ...live, price_usd: 3.7 })), /disagree/);
+  // Unpaid is read from the payment, since the invoice itself says not_delivered while it waits.
+  assert.equal(payable(inv(live)), true);
+  assert.equal(payable(inv({ ...live, status: "paid" })), false);
+  assert.equal(payable(inv({ ...live, expires_at: "2020-01-01T00:00:00Z" })), false);
+  // The price must fit what the drive collected, and look like dollars.
+  assert.doesNotThrow(() => checkInvoicePrice(0.37, 0.7));
+  assert.throws(() => checkInvoicePrice(370000, 0.7), /more than the 0.7/);
+  assert.throws(() => checkInvoicePrice(0.00004, 0.7), /not a dollar price/);
 });
 
 await migrate();
