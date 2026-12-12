@@ -6,6 +6,7 @@ import { intlCountry, intlNumber, intlOperators, intlPlans, type IntlPlan } from
 import { billTarget, maskNumber, returnShares, settleBill, type BillOutcome, type Share } from "./bills.js";
 import { billsWithStatus, getBill, insertBill, paymentsFor, realPayerFor, setBillStatus, type BillRow } from "./db.js";
 import { payerFromDirectMemo } from "./direct.js";
+import { bitrefillPhase, secondSourceFor } from "./topups.js";
 
 /** The coins a bill drive can collect. USD₮ is the one other currencies can be swapped into. */
 export type BillCoin = "USAT" | "USDT";
@@ -319,6 +320,12 @@ export function maybeSettleBill(driveId: number) {
         refund: (to, amount) => refundFromAgent(coin.address, to, amount),
         afterFailure: (r: BillResult) => afterFailure(coin.address, r.authorization, r.quote.amount),
         setStatus: (id, status, fields) => setBillStatus(id, status, fields),
+        second: async (bill, max) => {
+          const s = await secondSourceFor(bill);
+          if ("why" in s) return null;
+          console.log(`bill drive ${driveId}: AbaPay could not pay it, trying ${s.source.name}`);
+          return s.source.buy(s.target, coin, max);
+        },
       });
       console.log(`bill drive ${driveId}: ${outcome.status}`);
       await notify(driveId, (await getBill(driveId))!, outcome).catch((e) => console.error("bill notify:", e));
@@ -374,6 +381,7 @@ export function refundClosedBill(driveId: number) {
 
 /** A settlement AbaPay accepted but had not finished delivering. Checks history. Never signs again. */
 function resumeVending(row: BillRow) {
+  if (row.request_id?.startsWith("bitrefill:")) return resumeBitrefill(row);
   queue = queue.then(async () => {
     const current = await getBill(row.drive_id);
     if (!current || current.status !== "vending" || !current.settle_tx) return;
@@ -417,6 +425,45 @@ function resumeVending(row: BillRow) {
     });
     await notify(current.drive_id, (await getBill(current.drive_id))!, { status: "awaiting_refund", reason }).catch(() => {});
   }).catch((e) => console.error(`bill vend ${row.drive_id}:`, (e as Error).message));
+}
+
+/**
+ * A top-up Bitrefill was still delivering. It was paid from Bitrefill's balance, so the pool is all
+ * still here: delivered keeps what it cost and returns the change, failed returns everything.
+ */
+function resumeBitrefill(row: BillRow) {
+  queue = queue.then(async () => {
+    const current = await getBill(row.drive_id);
+    if (!current || current.status !== "vending" || !current.request_id?.startsWith("bitrefill:")) return;
+    const phase = await bitrefillPhase(current.request_id);
+    if (phase === "pending") return;
+    const coin = tokenBySymbol(current.token)!;
+    const d = await readDrive(BigInt(current.drive_id));
+    const refund = (to: Address, amount: bigint) => refundFromAgent(coin.address, to, amount);
+    const payments = await realPayments(current.drive_id);
+    if (phase === "delivered") {
+      const cost = BigInt(current.paid_amount ?? "0");
+      const change = d.raised > cost ? d.raised - cost : 0n;
+      const refunds = change > 0n ? await returnShares(payments, change, { agent: account.address, refund }) : [];
+      await setBillStatus(current.drive_id, "paid", { note: "Bought through Bitrefill." });
+      const result: BillResult = {
+        ok: true,
+        status: "SUCCESS",
+        purchasedCode: null,
+        units: null,
+        settleTx: null,
+        requestId: current.request_id,
+        quote: { asset: coin.address, amount: cost, payTo: coin.address },
+        authorization: null,
+      };
+      await notify(current.drive_id, (await getBill(current.drive_id))!, { status: "paid", result, refunds }).catch(() => {});
+      return;
+    }
+    const refunds = await returnShares(payments, d.raised, { agent: account.address, refund });
+    const reason = "Bitrefill could not deliver the top-up.";
+    await setBillStatus(current.drive_id, "refunded", { note: reason });
+    await notify(current.drive_id, (await getBill(current.drive_id))!, { status: "refunded", reason, refunds }).catch(() => {});
+  }).catch((e) => console.error(`bill bitrefill ${row.drive_id}:`, (e as Error).message));
 }
 
 /** Picks up full drives whose last payment was missed, and finishes refunds AbaPay has returned. */

@@ -75,6 +75,12 @@ export type BillDeps = {
    */
   afterFailure(result: BillResult): Promise<"intact" | "returned" | "waiting">;
   setStatus(driveId: number, status: string, fields?: Record<string, string>): Promise<void>;
+  /**
+   * A second source for a top-up, tried only while the whole pool is provably still here: AbaPay
+   * refused before anything was signed, or did not deliver and its money never left or came back.
+   * Null when there is none to try. See topups.ts.
+   */
+  second?(bill: Bill, max: bigint): Promise<BillResult | null>;
 };
 
 export type BillOutcome =
@@ -95,11 +101,37 @@ export async function settleBill(driveId: number, bill: Bill, raised: bigint, pa
   } catch (e) {
     // Nothing was signed (a price or coin check refused it), so the whole pool is still here.
     const reason = (e as Error).message;
+    const other = await trySecond(driveId, bill, raised, reason, deps);
+    if (other) return finished(driveId, null, other, raised, giveBack, deps);
     const refunds = await giveBack(raised);
     await deps.setStatus(driveId, "refunded", { note: reason });
     return { status: "refunded", reason, refunds };
   }
+  return finished(driveId, bill, result, raised, giveBack, deps);
+}
 
+/** Tries the second source; null when there is none or it could not sell this one. */
+async function trySecond(driveId: number, bill: Bill, raised: bigint, firstReason: string, deps: BillDeps): Promise<BillResult | null> {
+  if (!deps.second) return null;
+  try {
+    return await deps.second(bill, raised);
+  } catch (e) {
+    console.error(`bill drive ${driveId}: second source after "${firstReason}":`, (e as Error).message);
+    return null;
+  }
+}
+
+const via = (r: BillResult) => (r.requestId?.startsWith("bitrefill:") ? "Bitrefill" : "AbaPay");
+
+/** What happened, told and recorded. `current` is the bill when AbaPay sold it, null for the second source. */
+async function finished(
+  driveId: number,
+  current: Bill | null,
+  result: BillResult,
+  raised: bigint,
+  giveBack: (pool: bigint) => Promise<{ payer: Address; amount: bigint; tx: Hex }[]>,
+  deps: BillDeps,
+): Promise<BillOutcome> {
   if (result.ok) {
     const change = raised - result.quote.amount;
     const refunds = change > 0n ? await giveBack(change) : [];
@@ -113,10 +145,10 @@ export async function settleBill(driveId: number, bill: Bill, raised: bigint, pa
     return { status: "paid", result, refunds };
   }
 
-  // Money has moved and AbaPay is still delivering. Refunding now would pay people with other
-  // drives' coins, and signing again would buy the bill a second time.
+  // Money has moved and the provider is still delivering. Refunding now would pay people with other
+  // drives' coins, and buying again would buy the bill a second time.
   if (result.status === "PROCESSING") {
-    const reason = "AbaPay has the payment and is still delivering the bill.";
+    const reason = `${via(result)} has the payment and is still delivering the bill.`;
     await deps.setStatus(driveId, "vending", {
       note: reason,
       paid_amount: result.quote.amount.toString(),
@@ -130,9 +162,20 @@ export async function settleBill(driveId: number, bill: Bill, raised: bigint, pa
   }
 
   // Not delivered. People are paid back only once the money is provably here, never out of other
-  // drives' money while AbaPay still has it.
-  const reason = `AbaPay could not deliver the bill (${result.status}).`;
-  if ((await deps.afterFailure(result)) === "waiting") {
+  // drives' money while AbaPay still has it. A second source was paid from its own balance, so a
+  // failure there leaves the pool untouched.
+  const reason = `${via(result)} could not deliver the bill (${result.status}).`;
+  if (!current) {
+    const refunds = await giveBack(raised);
+    await deps.setStatus(driveId, "refunded", { note: reason, request_id: result.requestId ?? "" });
+    return { status: "refunded", reason, refunds };
+  }
+  const where = await deps.afterFailure(result);
+  if (where !== "waiting") {
+    const other = await trySecond(driveId, current, raised, reason, deps);
+    if (other) return finished(driveId, null, other, raised, giveBack, deps);
+  }
+  if (where === "waiting") {
     await deps.setStatus(driveId, "awaiting_refund", {
       note: `${reason} Waiting on AbaPay's refund before paying people back.`,
       paid_amount: result.quote.amount.toString(),
