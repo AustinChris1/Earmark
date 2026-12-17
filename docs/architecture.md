@@ -115,6 +115,7 @@ The agent wallet also holds other people's money, so buy is kept apart:
 - **One coin.** buy is paid in USDC, from what's left after x402 shares still waiting to be forwarded.
 - **The catalogue price, no more.** A 402 asking for more than the catalogue says is refused before anything is signed.
 - **A daily cap**, `BUY_DAILY_USD`. Past it, Earmark falls back to its own key and nodes.
+- **An optional seller check**, `VET402_API_KEY`. When set, [vet402](https://vet402.com/docs/api) is asked about the URL before anything is signed, and a `BLOCK` answer is treated like a spent cap. Without the key, for a URL vet402 has no record of for that method, or when vet402 does not answer within 3 seconds, nothing changes.
 
 Every call is logged with its settlement at [`/api/buy`](https://earmark.chat/api/buy).
 
