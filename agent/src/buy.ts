@@ -6,6 +6,7 @@ import { account, ERC20_ABI, publicClient } from "./chain.js";
 import { env, tokenBySymbol } from "./config.js";
 import { buySpentSince, getMeta, pendingIntents, recordBuyCall, setMeta, vaultPaidSince } from "./db.js";
 import { payThroughVault, VAULT_NOTE, vaultDailyLimit, vaultWallet } from "./agentVaultPay.js";
+import { checkBeforePay } from "./vet402.js";
 
 /**
  * buy (usebuy.ai) is Celo's marketplace of paid services for agents. Earmark uses it for what it
@@ -140,6 +141,13 @@ export function buyFetch(service: BuyService, init: RequestInit & { timeoutMs?: 
     const since = Math.floor(Date.now() / 1000) - DAY;
     const spent = await buySpentSince(c.symbol, since);
     if (spent + max > cap) throw new BuyUnavailable(`buy budget for today is spent (${formatUnits(spent, c.decimals)} ${c.symbol})`);
+
+    // Optional, with VET402_API_KEY: vet402 is asked about this URL before either wallet signs.
+    // Only BLOCK stops the call. Any other answer, or none, leaves the call as it was.
+    const vet = await checkBeforePay(target, (init.method ?? "GET").toUpperCase());
+    if (vet.checked && vet.recommendation === "BLOCK") {
+      throw new BuyUnavailable(`vet402 BLOCK: ${target} refused before payment (resource ${vet.resourceId!.slice(0, 12)})`);
+    }
 
     // First choice: the owner's Agent Vault wallet pays, under the spending rules set there.
     // The pause is kept in the database too: a redeploy must not ask a refusing vault again.
